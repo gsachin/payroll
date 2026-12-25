@@ -1,0 +1,344 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                String             @id @default(cuid())
+  name              String             @unique
+  attendance        Attendance[]
+  employeeAuditLogs EmployeeAuditLog[]
+  users             User[]
+}
+
+model User {
+  id                         String                      @id @default(cuid())
+  name                       String
+  employeeCode               String?                     @unique
+  email                      String                      @unique
+  password                   String
+  role                       Role
+  organizationId             String?
+  createdAt                  DateTime                    @default(now())
+  updatedAt                  DateTime                    @updatedAt
+  aadhaarNumber              String?
+  address                    String?
+  dateOfBirth                DateTime?
+  gender                     String?
+  fatherOrHusbandName        String?
+  maritalStatus              String?
+  bloodGroup                 String?
+  nationality                String?
+  designation                String?
+  roleCategory               String?
+  skillTrade                 String?
+  employmentType             String?
+  dailyWage                  Float?
+  overtimeRate               Float?
+  salaryType                 String?
+  pfNumber                   String?
+  esiNumber                  String?
+  uanNumber                  String?
+  workLocation               String?
+  supervisor                 String?
+  status                     String?
+  currentAddress             String?
+  permanentAddress           String?
+  addressLine1               String?
+  addressLine2               String?
+  city                       String?
+  state                      String?
+  pincode                    String?
+  document1                  String?
+  document2                  String?
+  bankName                   String?
+  branchName                 String?
+  bankAccountNumber          String?
+  ifscCode                   String?
+  emergencyContactNumber     String?
+  emergencyContactName       String?
+  emergencyContactRelation   String?
+  employmentStatus           EmploymentStatus?           @default(ACTIVE)
+  joiningDate                DateTime?
+  lastWorkingDate            DateTime?
+  exitReason                 String?
+  exitNotes                  String?
+  labourRate                 Float?                      @default(0)
+  labourRateType             LabourRateType?             @default(DAILY_WAGE)
+  mobileNumber               String?
+  panNumber                  String?
+  profilePhotoUrl            String?
+  markedAttendance           Attendance[]                @relation("MarkedByAttendance")
+  attendance                 Attendance[]                @relation("EmployeeAttendance")
+  actedEmployeeAuditLogs     EmployeeAuditLog[]          @relation("EmployeeAuditActor")
+  employeeAuditLogs          EmployeeAuditLog[]          @relation("EmployeeAudit")
+  organization               Organization?               @relation(fields: [organizationId], references: [id])
+  supervisedAssignments      ProjectAssignment[]
+  projectAssignmentEmployees ProjectAssignmentEmployee[]
+  advances                  Advance[]
+}
+
+model Client {
+  id                 String              @id @default(cuid())
+  name               String
+  legalName          String?
+  gstNumber          String?
+  panNumber          String?
+  businessType       String
+  industry           String
+  description        String?
+  contactPersonName  String
+  designation        String?
+  phoneNumber        String
+  email              String
+  addressLine1       String
+  addressLine2       String?
+  city               String
+  state              String
+  pinCode            String
+  country            String              @default("India")
+  website            String?
+  notes              String?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  projects           Project[]
+  projectAssignments ProjectAssignment[]
+  advances           Advance[]
+  invoices           Invoice[]
+}
+
+model Attendance {
+  id             String           @id @default(cuid())
+  employeeId     String
+  markedById     String
+  organizationId String?
+  date           DateTime
+  status         AttendanceStatus
+  paymentStatus  String?
+  notes          String?
+  grade          String?
+  billRate       Float?
+  costRate       Float?
+  nightShiftAllowance Float?
+  otherAllowance Float?
+  expenses       Float?
+  expensesRecoverable Float?
+  advancesOutstanding Float?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  organization   Organization?    @relation(fields: [organizationId], references: [id])
+  markedBy       User             @relation("MarkedByAttendance", fields: [markedById], references: [id])
+  employee       User             @relation("EmployeeAttendance", fields: [employeeId], references: [id])
+
+  @@unique([employeeId, date])
+}
+
+model EmployeeAuditLog {
+  id             String        @id @default(cuid())
+  action         AuditAction
+  employeeId     String
+  actorId        String
+  organizationId String?
+  details        String?
+  createdAt      DateTime      @default(now())
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  actor          User          @relation("EmployeeAuditActor", fields: [actorId], references: [id])
+  employee       User          @relation("EmployeeAudit", fields: [employeeId], references: [id])
+}
+
+model Advance {
+  id           String   @id @default(cuid())
+  clientId     String
+  projectId    String
+  employeeId   String
+  date         DateTime
+  amount       Float
+  reason       String?
+  notes        String?
+  autoDeducted Float    @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  client   Client  @relation(fields: [clientId], references: [id])
+  project  Project @relation(fields: [projectId], references: [id])
+  employee User    @relation(fields: [employeeId], references: [id])
+
+  @@index([clientId])
+  @@index([projectId])
+  @@index([employeeId])
+  @@map("advance")
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  EMPLOYEE
+  VIEW_ONLY_ADMIN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  HALF_DAY
+  LEAVE
+  WORK_FROM_HOME
+  HOLIDAY
+}
+
+enum EmploymentStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum LabourRateType {
+  DAILY_WAGE
+  PER_DAY_RATE
+}
+
+enum AuditAction {
+  CREATED
+  UPDATED
+  ASSIGNED
+  TRANSFERRED
+  DELETED
+}
+
+model Project {
+  id               String        @id @default(cuid())
+  clientId         String
+  name             String
+  code             String?       @unique
+  description      String?
+  type             String?
+  category         String?
+  status           ProjectStatus @default(PLANNING)
+  ownerId          String?
+  siteInchargeId   String?
+  accountManagerId String?
+  country          String?       @default("India")
+  state            String?       @default("Maharashtra")
+  city             String?       @default("Mumbai")
+  pinCode          String?
+  address          String?
+  siteArea         String?
+  durationDays     Int?
+  budget           Float?
+  tags             String?
+  startDate        DateTime?
+  endDate          DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  client      Client              @relation(fields: [clientId], references: [id])
+  assignments ProjectAssignment[]
+  advances    Advance[]
+  invoices    Invoice[]
+}
+
+enum ProjectStatus {
+  PLANNING
+  ACTIVE
+  COMPLETED
+  ON_HOLD
+  CANCELLED
+}
+
+enum AssignmentStatus {
+  ACTIVE
+  INACTIVE
+  COMPLETED
+}
+
+enum InvoiceFormat {
+  SUMMARY
+  DETAILED
+}
+
+enum InvoiceStatus {
+  GENERATED
+}
+
+model JobRole {
+  id                  String              @id @default(cuid())
+  code                String              @unique
+  name                String
+  projectId           String?
+  grade               String?
+  billRate            Float?              @default(0)
+  costRate            Float?              @default(0)
+  nightShiftAllowance Float?              @default(0)
+  otherAllowance      Float?              @default(0)
+  expenses            Float?              @default(0)
+  expensesRecoverable Float?              @default(0)
+  advancesOutstanding Float?              @default(0)
+  status              String              @default("ACTIVE")
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  assignments         ProjectAssignment[]
+
+  @@map("job_roles")
+}
+
+model ProjectAssignment {
+  id               String           @id @default(cuid())
+  clientId         String
+  projectId        String
+  jobRoleId        String?
+  supervisorId     String?
+  startDate        DateTime?
+  endDate          DateTime?
+  billRateOverride Float?
+  costRateOverride Float?
+  status           AssignmentStatus @default(ACTIVE)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  client     Client                      @relation(fields: [clientId], references: [id])
+  project    Project                     @relation(fields: [projectId], references: [id])
+  jobRole    JobRole?                    @relation(fields: [jobRoleId], references: [id])
+  supervisor User?                       @relation(fields: [supervisorId], references: [id])
+  employees  ProjectAssignmentEmployee[]
+
+  @@map("project_assignments")
+}
+
+model ProjectAssignmentEmployee {
+  id                String   @id @default(cuid())
+  assignmentId      String
+  employeeId        String
+  allocationPercent Int?     @default(100)
+  createdAt         DateTime @default(now())
+
+  assignment ProjectAssignment @relation(fields: [assignmentId], references: [id])
+  employee   User              @relation(fields: [employeeId], references: [id])
+
+  @@unique([assignmentId, employeeId])
+  @@map("project_assignment_employees")
+}
+
+model Invoice {
+  id            String        @id @default(cuid())
+  invoiceNumber String        @unique
+  clientId      String
+  projectId     String
+  billingPeriod String
+  invoiceDate   DateTime      @default(now())
+  invoiceFormat InvoiceFormat
+  status        InvoiceStatus @default(GENERATED)
+  labourCharges Float
+  gstAmount     Float
+  invoiceAmount Float
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  client  Client  @relation(fields: [clientId], references: [id])
+  project Project @relation(fields: [projectId], references: [id])
+
+  @@index([clientId])
+  @@index([projectId])
+  @@map("invoices")
+}

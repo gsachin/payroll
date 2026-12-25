@@ -1,0 +1,25 @@
+-- CreateTable
+CREATE TABLE "Client" (
+    "id" TEXT NOT NULL PRIMARY KEY,
+    "name" TEXT NOT NULL,
+    "legalName" TEXT,
+    "gstNumber" TEXT,
+    "panNumber" TEXT,
+    "businessType" TEXT NOT NULL,
+    "industry" TEXT NOT NULL,
+    "description" TEXT,
+    "contactPersonName" TEXT NOT NULL,
+    "designation" TEXT,
+    "phoneNumber" TEXT NOT NULL,
+    "email" TEXT NOT NULL,
+    "addressLine1" TEXT NOT NULL,
+    "addressLine2" TEXT,
+    "city" TEXT NOT NULL,
+    "state" TEXT NOT NULL,
+    "pinCode" TEXT NOT NULL,
+    "country" TEXT NOT NULL DEFAULT 'India',
+    "website" TEXT,
+    "notes" TEXT,
+    "createdAt" DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" DATETIME NOT NULL
+);

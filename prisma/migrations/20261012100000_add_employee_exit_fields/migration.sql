@@ -1,0 +1,3 @@
+ALTER TABLE "User" ADD COLUMN "lastWorkingDate" DATETIME;
+ALTER TABLE "User" ADD COLUMN "exitReason" TEXT;
+ALTER TABLE "User" ADD COLUMN "exitNotes" TEXT;

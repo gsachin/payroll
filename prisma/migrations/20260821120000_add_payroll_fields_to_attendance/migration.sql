@@ -1,0 +1,11 @@
+ALTER TABLE "Attendance" ADD COLUMN "grade" TEXT;
+ALTER TABLE "Attendance" ADD COLUMN "billRate" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "costRate" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "nightShiftAllowance" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "otherAllowance" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "expenses" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "expensesRecoverable" REAL;
+ALTER TABLE "Attendance" ADD COLUMN "advancesOutstanding" REAL;
+ALTER TABLE "job_roles" ADD COLUMN "expenses" REAL NOT NULL DEFAULT 0;
+ALTER TABLE "job_roles" ADD COLUMN "expensesRecoverable" REAL NOT NULL DEFAULT 0;
+ALTER TABLE "job_roles" ADD COLUMN "advancesOutstanding" REAL NOT NULL DEFAULT 0;
