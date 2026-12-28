@@ -1,0 +1,15 @@
+node_modules/
+.next/
+out/
+build/
+next-env.d.ts
+*.tsbuildinfo
+src/generated/prisma/
+src/generated/prisma-target/
+dev.db
+prisma/*.db
+.env
+.env.*
+!.env.example
+.DS_Store
+coverage/

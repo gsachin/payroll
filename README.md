@@ -1,30 +1,42 @@
 # Admin Portal
 
-Next.js application with role-based authentication for **Super Admin** and **Admin** users.
+Next.js application with role-based authentication for **Super Admin**, **Admin**, **Employee** and **View Only Admin** users.
 
 ## Tech stack
 
 - Next.js 16 (App Router)
 - NextAuth.js v5 (credentials provider)
-- Prisma + SQLite
+- Prisma 7
+  - Target PostgreSQL 16 database (`prisma/schema.prisma`, client in `src/generated/prisma-target`)
+  - Legacy SQLite client (`prisma/legacy.prisma`, `@prisma/adapter-better-sqlite3`, client in `src/generated/prisma`) used by the existing web app until it is replaced
 - Tailwind CSS
 
 ## Getting started
 
 ```bash
-npm install
+npm ci
+cp .env.example .env
 npm run db:setup
 npm run dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000).
 
-## Demo accounts
+There are no built-in demo accounts. `prisma/seed.ts` creates the default organization and creates an initial super admin only when `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` are provided in the environment.
 
-| Role        | Email                  | Password         |
-|-------------|------------------------|------------------|
-| Super Admin | superadmin@admin.com   | SuperAdmin@123   |
-| Admin       | admin@admin.com        | Admin@123          |
+## Scripts
+
+- `npm run dev` — start the development server
+- `npm run build` — create a production build
+- `npm run start` — start the production server
+- `npm run lint` — run ESLint
+- `npm run type-check` — run TypeScript without emitting files
+- `npm test` — run the test suite with Node's built-in test runner
+- `npm run audit` — fail on high or critical dependency advisories
+- `npm run db:generate` — generate the target PostgreSQL Prisma Client and the legacy SQLite client
+- `npm run db:migrate` — run target PostgreSQL migrations in development
+- `npm run db:seed` — seed the fixture organization and optional initial admin into PostgreSQL
+- `npm run db:setup` — run target PostgreSQL migrations and then seed
 
 ## Routes
 
@@ -38,11 +50,18 @@ Middleware protects dashboard routes and redirects users to the correct dashboar
 
 Copy `.env.example` to `.env` and set:
 
-- `DATABASE_URL` — SQLite database path
+- `DATABASE_URL` — Legacy SQLite database path used by the existing web app (for example `file:./prisma/dev.db`)
+- `TARGET_DATABASE_URL` — PostgreSQL 16 connection string for the target schema, migrations, seed and tests (for example `postgresql://localhost:5432/erp`)
 - `AUTH_SECRET` — Secret for NextAuth JWT signing
+- `SEED_ADMIN_EMAIL` — Optional email for the initial super admin created by `npm run db:seed`
+- `SEED_ADMIN_PASSWORD` — Optional password for the initial super admin
 
 Generate a production secret with:
 
 ```bash
 openssl rand -base64 32
 ```
+
+## CI
+
+`.github/workflows/ci.yml` runs install, type-check, lint, test, build and dependency audit on every push and pull request, with a PostgreSQL 16 service for the database tests.

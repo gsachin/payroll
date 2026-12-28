@@ -1,65 +1,63 @@
 import "dotenv/config";
 import bcrypt from "bcryptjs";
-import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "../src/generated/prisma-target/client";
 
-const prisma = new PrismaClient();
+const connectionString = process.env.TARGET_DATABASE_URL;
+if (!connectionString) {
+  throw new Error("TARGET_DATABASE_URL is required to seed the database");
+}
+
+const adapter = new PrismaPg({ connectionString });
+const prisma = new PrismaClient({ adapter });
+
+const FIXTURE_ORGANIZATION_ID = "00000000-0000-0000-0000-000000000001";
 
 async function main() {
   const organization = await prisma.organization.upsert({
-    where: { name: "Acme Corporation" },
+    where: { id: FIXTURE_ORGANIZATION_ID },
     update: {},
-    create: { name: "Acme Corporation" },
+    create: {
+      id: FIXTURE_ORGANIZATION_ID,
+      name: "Fixture Organization",
+    },
   });
 
-  const users = [
-    {
-      name: "Super Admin",
-      email: "superadmin@admin.com",
-      password: "SuperAdmin@123",
-      role: "SUPER_ADMIN" as const,
-      organizationId: organization.id,
-    },
-    {
-      name: "Admin User",
-      email: "admin@admin.com",
-      password: "Admin@123",
-      role: "ADMIN" as const,
-      organizationId: organization.id,
-    },
-    {
-      name: "Employee User",
-      email: "employee@employee.com",
-      password: "Employee@123",
-      role: "EMPLOYEE" as const,
-      organizationId: organization.id,
-    },
-  ];
+  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
 
-  for (const user of users) {
-    const hashedPassword = await bcrypt.hash(user.password, 12);
-
-    await prisma.user.upsert({
-      where: { email: user.email },
-      update: {
-        name: user.name,
-        password: hashedPassword,
-        role: user.role,
-        organizationId: user.organizationId,
-      },
-      create: {
-        name: user.name,
-        email: user.email,
-        password: hashedPassword,
-        role: user.role,
-        organizationId: user.organizationId,
-      },
+  if (adminEmail && adminPassword) {
+    const hashedPassword = await bcrypt.hash(adminPassword, 12);
+    const existing = await prisma.user_account.findFirst({
+      where: { org_id: organization.id, email: adminEmail },
     });
+    if (existing) {
+      await prisma.user_account.update({
+        where: { id: existing.id },
+        data: {
+          full_name: process.env.SEED_ADMIN_NAME ?? "Super Admin",
+          password_hash: hashedPassword,
+          role: "SUPER_ADMIN",
+          status: "ACTIVE",
+        },
+      });
+    } else {
+      await prisma.user_account.create({
+        data: {
+          org_id: organization.id,
+          full_name: process.env.SEED_ADMIN_NAME ?? "Super Admin",
+          email: adminEmail,
+          password_hash: hashedPassword,
+          role: "SUPER_ADMIN",
+        },
+      });
+    }
+    console.log(`Seeded super admin user: ${adminEmail}`);
+  } else {
+    console.log(
+      "Seeded fixture organization. Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to create an initial admin user.",
+    );
   }
-
-  console.log("Seeded demo users:");
-  users.forEach((user) => {
-    console.log(`- ${user.role}: ${user.email} / ${user.password}`);
-  });
 }
 
 main()

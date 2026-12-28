@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { ZodError, z } from "zod";
 import { requireAuth, requireRole } from "@/lib/auth/guards";
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 import {
   attendanceStatusEnum,
   bulkAttendanceSchema,
@@ -196,6 +196,7 @@ export async function getAttendanceReportAction(
     const parsed = z.string().regex(/^\d{4}-\d{2}$/, "Month must use YYYY-MM format.").parse(input);
     const report = await getAttendanceReport(
       {
+        id: session.user.id,
         role: session.user.role,
         organizationId: session.user.organizationId,
       },

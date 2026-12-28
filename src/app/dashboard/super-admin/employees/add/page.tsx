@@ -48,6 +48,11 @@ export default async function AddEmployeePage({
             joiningDate: true,
             labourRate: true,
             labourRateType: true,
+            overtimeRate: true,
+            salaryType: true,
+            pfNumber: true,
+            esiNumber: true,
+            uanNumber: true,
             status: true,
             organizationId: true,
             workLocation: true,
@@ -98,18 +103,19 @@ export default async function AddEmployeePage({
         supervisor: employee.supervisor ?? "",
         status: normalizeEnumValue(employee.status, ["ACTIVE", "INACTIVE"]) || "ACTIVE",
         organizationId: employee.organizationId ?? "",
-        addressType: "PERMANENT",
+        addressType: "PERMANENT" as const,
         addressLine1: employee.address ?? "",
         addressLine2: "",
         city: "",
         state: "",
         pincode: "",
-        role: employee.role,
+        role: employee.role === "ADMIN" ? ("ADMIN" as const) : ("EMPLOYEE" as const),
       }
     : undefined;
 
   return (
     <AddEmployeeScreen
+      key={employeeEditData?.id ?? "new"}
       organizations={organizations}
       mode={employeeEditData ? "edit" : "create"}
       employee={employeeEditData}

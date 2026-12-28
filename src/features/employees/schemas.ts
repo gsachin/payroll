@@ -48,7 +48,7 @@ const urlSchema = z
   .optional();
 
 const positiveNumberSchema = z
-  .number({ invalid_type_error: "Enter a valid rate." })
+  .number({ error: "Enter a valid rate." })
   .min(0, "Labour rate must be greater than or equal to 0.");
 
 const dateSchema = z
@@ -97,6 +97,12 @@ export const createEmployeeSchema = z.object({
   state: z.string().trim().max(120, "State must be 120 characters or fewer.").optional(),
   pincode: z.string().trim().max(16, "Pincode must be 16 characters or fewer.").optional(),
   organizationId: z.string().cuid().optional(),
+  employmentStatus: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+  labourRate: z.preprocess(
+    (value) => (value === "" || value === undefined || value === null ? undefined : Number(value)),
+    z.number().min(0).optional(),
+  ),
+  labourRateType: z.enum(["DAILY_WAGE", "PER_DAY_RATE"]).optional(),
   role: roleEnum.default("EMPLOYEE"),
   password: z.string().optional(),
   confirmPassword: z.string().optional(),
@@ -160,6 +166,12 @@ export const updateEmployeeSchema = z
     state: z.string().trim().max(120, "State must be 120 characters or fewer.").optional(),
     pincode: z.string().trim().max(16, "Pincode must be 16 characters or fewer.").optional(),
     organizationId: z.string().cuid().optional(),
+    employmentStatus: z.enum(["ACTIVE", "INACTIVE"]).optional(),
+    labourRate: z.preprocess(
+      (value) => (value === "" || value === undefined || value === null ? undefined : Number(value)),
+      z.number().min(0).optional(),
+    ),
+    labourRateType: z.enum(["DAILY_WAGE", "PER_DAY_RATE"]).optional(),
   })
   .superRefine((data, ctx) => {
     if (typeof data.password === "string" && data.password.length > 0 && data.password.length < 8) {

@@ -49,9 +49,9 @@ export default function AdminDashboardPage() {
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Assigned tasks" value="17" />
-        <StatCard label="Completed today" value="8" />
-        <StatCard label="Team members online" value="4" />
+        <StatCard title="Assigned tasks" value="17" icon={null} />
+        <StatCard title="Completed today" value="8" icon={null} />
+        <StatCard title="Team members online" value="4" icon={null} />
       </section>
 
       <section className="rounded-lg border border-slate-200 bg-white p-6 shadow-card">
@@ -82,15 +82,6 @@ export default function AdminDashboardPage() {
         You are signed in with the <strong>Admin</strong> role. Super admin pages and
         system settings are restricted to super admin accounts.
       </section>
-    </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
     </div>
   );
 }

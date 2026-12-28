@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 const roleEnum = z.enum([

@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 
 export const ROLE_LABELS: Record<Role, string> = {
   SUPER_ADMIN: "Super Admin",

@@ -1,344 +1,977 @@
 generator client {
-  provider = "prisma-client-js"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma-target"
+  previewFeatures     = ["partialIndexes"]
+  importFileExtension = "ts"
 }
 
 datasource db {
-  provider = "sqlite"
-  url      = env("DATABASE_URL")
+  provider = "postgresql"
 }
 
-model Organization {
-  id                String             @id @default(cuid())
-  name              String             @unique
-  attendance        Attendance[]
-  employeeAuditLogs EmployeeAuditLog[]
-  users             User[]
+model activity_comment {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  activity_id    String         @db.Uuid
+  author_id      String         @db.Uuid
+  body           String
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  activity_event activity_event @relation(fields: [activity_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account   user_account   @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-model User {
-  id                         String                      @id @default(cuid())
-  name                       String
-  employeeCode               String?                     @unique
-  email                      String                      @unique
-  password                   String
-  role                       Role
-  organizationId             String?
-  createdAt                  DateTime                    @default(now())
-  updatedAt                  DateTime                    @updatedAt
-  aadhaarNumber              String?
-  address                    String?
-  dateOfBirth                DateTime?
-  gender                     String?
-  fatherOrHusbandName        String?
-  maritalStatus              String?
-  bloodGroup                 String?
-  nationality                String?
-  designation                String?
-  roleCategory               String?
-  skillTrade                 String?
-  employmentType             String?
-  dailyWage                  Float?
-  overtimeRate               Float?
-  salaryType                 String?
-  pfNumber                   String?
-  esiNumber                  String?
-  uanNumber                  String?
-  workLocation               String?
-  supervisor                 String?
-  status                     String?
-  currentAddress             String?
-  permanentAddress           String?
-  addressLine1               String?
-  addressLine2               String?
-  city                       String?
-  state                      String?
-  pincode                    String?
-  document1                  String?
-  document2                  String?
-  bankName                   String?
-  branchName                 String?
-  bankAccountNumber          String?
-  ifscCode                   String?
-  emergencyContactNumber     String?
-  emergencyContactName       String?
-  emergencyContactRelation   String?
-  employmentStatus           EmploymentStatus?           @default(ACTIVE)
-  joiningDate                DateTime?
-  lastWorkingDate            DateTime?
-  exitReason                 String?
-  exitNotes                  String?
-  labourRate                 Float?                      @default(0)
-  labourRateType             LabourRateType?             @default(DAILY_WAGE)
-  mobileNumber               String?
-  panNumber                  String?
-  profilePhotoUrl            String?
-  markedAttendance           Attendance[]                @relation("MarkedByAttendance")
-  attendance                 Attendance[]                @relation("EmployeeAttendance")
-  actedEmployeeAuditLogs     EmployeeAuditLog[]          @relation("EmployeeAuditActor")
-  employeeAuditLogs          EmployeeAuditLog[]          @relation("EmployeeAudit")
-  organization               Organization?               @relation(fields: [organizationId], references: [id])
-  supervisedAssignments      ProjectAssignment[]
-  projectAssignmentEmployees ProjectAssignmentEmployee[]
-  advances                  Advance[]
+model activity_event {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id           String             @db.Uuid
+  actor_id         String?            @db.Uuid
+  verb             String
+  entity_type      String
+  entity_id        String             @db.Uuid
+  summary          String
+  visibility       Json
+  created_at       DateTime           @default(now()) @db.Timestamptz(6)
+  activity_comment activity_comment[]
+  user_account     user_account?      @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization     organization       @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-model Client {
-  id                 String              @id @default(cuid())
-  name               String
-  legalName          String?
-  gstNumber          String?
-  panNumber          String?
-  businessType       String
-  industry           String
-  description        String?
-  contactPersonName  String
-  designation        String?
-  phoneNumber        String
-  email              String
-  addressLine1       String
-  addressLine2       String?
-  city               String
-  state              String
-  pinCode            String
-  country            String              @default("India")
-  website            String?
-  notes              String?
-  createdAt          DateTime            @default(now())
-  updatedAt          DateTime            @updatedAt
-  projects           Project[]
-  projectAssignments ProjectAssignment[]
-  advances           Advance[]
-  invoices           Invoice[]
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model advance {
+  id                                                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                                String                 @db.Uuid
+  employee_id                                           String                 @db.Uuid
+  client_id                                             String?                @db.Uuid
+  project_id                                            String?                @db.Uuid
+  amount_paise                                          BigInt
+  given_on                                              DateTime               @db.Date
+  note                                                  String?
+  created_by                                            String                 @db.Uuid
+  client                                                client?                @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_advance_created_byTouser_account         user_account           @relation("advance_created_byTouser_account", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_advance_employee_idTouser_account        user_account           @relation("advance_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_advance_employee_id_org_idTouser_account user_account           @relation("advance_employee_id_org_idTouser_account", fields: [employee_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  organization                                          organization           @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project                                               project?               @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  advance_ledger_entry                                  advance_ledger_entry[]
 }
 
-model Attendance {
-  id             String           @id @default(cuid())
-  employeeId     String
-  markedById     String
-  organizationId String?
-  date           DateTime
-  status         AttendanceStatus
-  paymentStatus  String?
-  notes          String?
-  grade          String?
-  billRate       Float?
-  costRate       Float?
-  nightShiftAllowance Float?
-  otherAllowance Float?
-  expenses       Float?
-  expensesRecoverable Float?
-  advancesOutstanding Float?
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
-  organization   Organization?    @relation(fields: [organizationId], references: [id])
-  markedBy       User             @relation("MarkedByAttendance", fields: [markedById], references: [id])
-  employee       User             @relation("EmployeeAttendance", fields: [employeeId], references: [id])
-
-  @@unique([employeeId, date])
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model advance_ledger_entry {
+  id                                                          String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  advance_id                                                  String?      @db.Uuid
+  employee_id                                                 String       @db.Uuid
+  entry_type                                                  String
+  delta_paise                                                 BigInt
+  pay_line_id                                                 String?      @db.Uuid
+  settlement_id                                               String?      @db.Uuid
+  note                                                        String?
+  created_by                                                  String       @db.Uuid
+  created_at                                                  DateTime     @default(now()) @db.Timestamptz(6)
+  advance                                                     advance?     @relation(fields: [advance_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_advance_ledger_entry_created_byTouser_account  user_account @relation("advance_ledger_entry_created_byTouser_account", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_advance_ledger_entry_employee_idTouser_account user_account @relation("advance_ledger_entry_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line                                                    pay_line?    @relation(fields: [pay_line_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  settlement                                                  settlement?  @relation(fields: [settlement_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-model EmployeeAuditLog {
-  id             String        @id @default(cuid())
-  action         AuditAction
-  employeeId     String
-  actorId        String
-  organizationId String?
-  details        String?
-  createdAt      DateTime      @default(now())
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  actor          User          @relation("EmployeeAuditActor", fields: [actorId], references: [id])
-  employee       User          @relation("EmployeeAudit", fields: [employeeId], references: [id])
+model attendance_change {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attendance_day_id String             @db.Uuid
+  actor_id          String             @db.Uuid
+  reason            String
+  old_values        Json
+  new_values        Json
+  source_request_id String?            @db.Uuid
+  created_at        DateTime           @default(now()) @db.Timestamptz(6)
+  user_account      user_account       @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attendance_day    attendance_day     @relation(fields: [attendance_day_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request           request?           @relation(fields: [source_request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  credit_note_line  credit_note_line[]
+  invoice_line      invoice_line?
+  pay_adjustment    pay_adjustment?
 }
 
-model Advance {
-  id           String   @id @default(cuid())
-  clientId     String
-  projectId    String
-  employeeId   String
-  date         DateTime
-  amount       Float
-  reason       String?
-  notes        String?
-  autoDeducted Float    @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model attendance_day {
+  id                                                           String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                                       String              @db.Uuid
+  employee_id                                                  String              @db.Uuid
+  placement_id                                                 String              @db.Uuid
+  work_date                                                    DateTime            @db.Date
+  shift_no                                                     Int                 @default(1) @db.SmallInt
+  is_night_shift                                               Boolean             @default(false)
+  status                                                       String
+  leave_type_id                                                String?             @db.Uuid
+  overtime_minutes                                             Int                 @default(0)
+  cost_rate_paise                                              BigInt
+  bill_rate_paise                                              BigInt
+  night_allowance_paise                                        BigInt
+  other_allowance_paise                                        BigInt
+  billable_allowance_keys                                      String[]            @default([])
+  marked_by_id                                                 String              @db.Uuid
+  mark_source                                                  String
+  notes                                                        String?
+  version                                                      Int                 @default(1)
+  attendance_change                                            attendance_change[]
+  user_account_attendance_day_employee_idTouser_account        user_account        @relation("attendance_day_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_attendance_day_employee_id_org_idTouser_account user_account        @relation("attendance_day_employee_id_org_idTouser_account", fields: [employee_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  leave_type                                                   leave_type?         @relation(fields: [leave_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_attendance_day_marked_by_idTouser_account       user_account        @relation("attendance_day_marked_by_idTouser_account", fields: [marked_by_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization                                                 organization        @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  placement                                                    placement           @relation(fields: [placement_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_line                                                 invoice_line?
+  pay_line_item                                                pay_line_item[]
 
-  client   Client  @relation(fields: [clientId], references: [id])
-  project  Project @relation(fields: [projectId], references: [id])
-  employee User    @relation(fields: [employeeId], references: [id])
-
-  @@index([clientId])
-  @@index([projectId])
-  @@index([employeeId])
-  @@map("advance")
+  @@unique([employee_id, work_date, shift_no])
+  @@index([org_id, work_date], map: "ix_att_date")
+  @@index([org_id, placement_id, work_date], map: "ix_att_placement")
 }
 
-enum Role {
-  SUPER_ADMIN
-  ADMIN
-  EMPLOYEE
-  VIEW_ONLY_ADMIN
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model client {
+  id                                       String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                   String                    @db.Uuid
+  name                                     String
+  address_line                             String
+  city                                     String
+  state                                    String
+  state_code                               String                    @db.Char(2)
+  pin_code                                 String
+  country                                  String                    @default("IN")
+  gstin                                    String?
+  contact_name                             String?
+  contact_mobile                           String?
+  status                                   String                    @default("ACTIVE")
+  version                                  Int                       @default(1)
+  advance                                  advance[]
+  organization                             organization              @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_invoice_client_idToclient        invoice[]                 @relation("invoice_client_idToclient")
+  invoice_invoice_client_id_org_idToclient invoice[]                 @relation("invoice_client_id_org_idToclient")
+  payment_reference_claim                  payment_reference_claim[]
+  project_project_client_idToclient        project[]                 @relation("project_client_idToclient")
+  project_project_client_id_org_idToclient project[]                 @relation("project_client_id_org_idToclient")
+
+  @@unique([id, org_id])
+  @@unique([org_id, name])
 }
 
-enum AttendanceStatus {
-  PRESENT
-  ABSENT
-  HALF_DAY
-  LEAVE
-  WORK_FROM_HOME
-  HOLIDAY
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model credit_note {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id           String             @db.Uuid
+  invoice_id       String             @db.Uuid
+  number           String
+  issued_on        DateTime           @db.Date
+  reason           String
+  taxable_paise    BigInt
+  cgst_paise       BigInt             @default(0)
+  sgst_paise       BigInt             @default(0)
+  igst_paise       BigInt             @default(0)
+  total_paise      BigInt
+  file_id          String?            @db.Uuid
+  file_object      file_object?       @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice          invoice            @relation(fields: [invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization     organization       @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  credit_note_line credit_note_line[]
+
+  @@unique([org_id, number])
 }
 
-enum EmploymentStatus {
-  ACTIVE
-  INACTIVE
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model credit_note_line {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  credit_note_id    String             @db.Uuid
+  invoice_line_id   String             @db.Uuid
+  source_change_id  String?            @db.Uuid
+  taxable_paise     BigInt
+  credit_note       credit_note        @relation(fields: [credit_note_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_line      invoice_line       @relation(fields: [invoice_line_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attendance_change attendance_change? @relation(fields: [source_change_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([invoice_line_id, source_change_id])
 }
 
-enum LabourRateType {
-  DAILY_WAGE
-  PER_DAY_RATE
+model device_key {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String         @db.Uuid
+  public_key     Bytes
+  algorithm      String         @default("ES256")
+  created_at     DateTime       @default(now()) @db.Timestamptz(6)
+  revoked_at     DateTime?      @db.Timestamptz(6)
+  device_session device_session @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 }
 
-enum AuditAction {
-  CREATED
-  UPDATED
-  ASSIGNED
-  TRANSFERRED
-  DELETED
+model device_session {
+  id                    String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id               String              @db.Uuid
+  device_id             String
+  device_name           String?
+  shared_device         Boolean             @default(false)
+  family_id             String              @db.Uuid
+  refresh_hash          String              @unique
+  previous_refresh_hash String?
+  rotated_at            DateTime?           @db.Timestamptz(6)
+  expires_at            DateTime            @db.Timestamptz(6)
+  revoked_at            DateTime?           @db.Timestamptz(6)
+  last_used_at          DateTime?           @db.Timestamptz(6)
+  device_key            device_key[]
+  user_account          user_account        @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  push_token            push_token[]
+  step_up_challenge     step_up_challenge[]
+  step_up_grant         step_up_grant[]
 }
 
-model Project {
-  id               String        @id @default(cuid())
-  clientId         String
-  name             String
-  code             String?       @unique
-  description      String?
-  type             String?
-  category         String?
-  status           ProjectStatus @default(PLANNING)
-  ownerId          String?
-  siteInchargeId   String?
-  accountManagerId String?
-  country          String?       @default("India")
-  state            String?       @default("Maharashtra")
-  city             String?       @default("Mumbai")
-  pinCode          String?
-  address          String?
-  siteArea         String?
-  durationDays     Int?
-  budget           Float?
-  tags             String?
-  startDate        DateTime?
-  endDate          DateTime?
-  createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-
-  client      Client              @relation(fields: [clientId], references: [id])
-  assignments ProjectAssignment[]
-  advances    Advance[]
-  invoices    Invoice[]
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model expense_claim {
+  request_id            String         @id @db.Uuid
+  employee_id           String         @db.Uuid
+  amount_paise          BigInt
+  approved_amount_paise BigInt?
+  expense_date          DateTime       @db.Date
+  category              String
+  description           String?
+  receipt_file_id       String         @db.Uuid
+  payout_channel        String         @default("PAYROLL")
+  user_account          user_account   @relation(fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  file_object           file_object    @relation(fields: [receipt_file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request               request        @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line_item         pay_line_item?
 }
 
-enum ProjectStatus {
-  PLANNING
-  ACTIVE
-  COMPLETED
-  ON_HOLD
-  CANCELLED
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model expense_recovery {
+  id                                                      String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id                                             String          @db.Uuid
+  placement_id                                            String?         @db.Uuid
+  category                                                String
+  amount_paise                                            BigInt
+  effective_date                                          DateTime        @db.Date
+  reason                                                  String
+  status                                                  String          @default("APPROVED")
+  approved_by                                             String          @db.Uuid
+  user_account_expense_recovery_approved_byTouser_account user_account    @relation("expense_recovery_approved_byTouser_account", fields: [approved_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_expense_recovery_employee_idTouser_account user_account    @relation("expense_recovery_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  placement                                               placement?      @relation(fields: [placement_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line_item                                           pay_line_item[]
 }
 
-enum AssignmentStatus {
-  ACTIVE
-  INACTIVE
-  COMPLETED
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model file_object {
+  id                                                  String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                              String          @db.Uuid
+  kind                                                String
+  entity_type                                         String?
+  entity_id                                           String?         @db.Uuid
+  storage_key                                         String          @unique
+  file_name                                           String
+  content_type                                        String
+  size_bytes                                          BigInt
+  sha256                                              String?
+  status                                              String          @default("PENDING")
+  uploaded_by                                         String?         @db.Uuid
+  retention_until                                     DateTime?       @db.Date
+  credit_note                                         credit_note[]
+  expense_claim                                       expense_claim[]
+  organization_file_object_org_idToorganization       organization    @relation("file_object_org_idToorganization", fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account                                        user_account?   @relation(fields: [uploaded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  import_batch                                        import_batch[]
+  invoice                                             invoice[]
+  organization_organization_logo_file_idTofile_object organization[]  @relation("organization_logo_file_idTofile_object")
+  pay_line                                            pay_line[]
+  settlement                                          settlement[]
 }
 
-enum InvoiceFormat {
-  SUMMARY
-  DETAILED
+model holiday {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id       String       @db.Uuid
+  project_id   String?      @db.Uuid
+  holiday_date DateTime     @db.Date
+  name         String
+  paid         Boolean      @default(false)
+  billable     Boolean      @default(false)
+  organization organization @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project      project?     @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([org_id, project_id, holiday_date])
 }
 
-enum InvoiceStatus {
-  GENERATED
+model idempotency_key {
+  org_id          String   @db.Uuid
+  actor_id        String   @db.Uuid
+  key             String   @db.Uuid
+  action          String
+  request_hash    String
+  response_status Int?
+  response_body   Json?
+  expires_at      DateTime @db.Timestamptz(6)
+
+  @@id([org_id, actor_id, key])
 }
 
-model JobRole {
-  id                  String              @id @default(cuid())
-  code                String              @unique
-  name                String
-  projectId           String?
-  grade               String?
-  billRate            Float?              @default(0)
-  costRate            Float?              @default(0)
-  nightShiftAllowance Float?              @default(0)
-  otherAllowance      Float?              @default(0)
-  expenses            Float?              @default(0)
-  expensesRecoverable Float?              @default(0)
-  advancesOutstanding Float?              @default(0)
-  status              String              @default("ACTIVE")
-  createdAt           DateTime            @default(now())
-  updatedAt           DateTime            @updatedAt
-  assignments         ProjectAssignment[]
-
-  @@map("job_roles")
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model import_batch {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id       String       @db.Uuid
+  file_id      String       @db.Uuid
+  status       String
+  created_by   String       @db.Uuid
+  user_account user_account @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  file_object  file_object  @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization organization @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  import_row   import_row[]
 }
 
-model ProjectAssignment {
-  id               String           @id @default(cuid())
-  clientId         String
-  projectId        String
-  jobRoleId        String?
-  supervisorId     String?
-  startDate        DateTime?
-  endDate          DateTime?
-  billRateOverride Float?
-  costRateOverride Float?
-  status           AssignmentStatus @default(ACTIVE)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+model import_row {
+  batch_id     String       @db.Uuid
+  row_no       Int
+  data_enc     Bytes
+  errors       Json?
+  outcome      String?
+  import_batch import_batch @relation(fields: [batch_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
-  client     Client                      @relation(fields: [clientId], references: [id])
-  project    Project                     @relation(fields: [projectId], references: [id])
-  jobRole    JobRole?                    @relation(fields: [jobRoleId], references: [id])
-  supervisor User?                       @relation(fields: [supervisorId], references: [id])
-  employees  ProjectAssignmentEmployee[]
-
-  @@map("project_assignments")
+  @@id([batch_id, row_no])
 }
 
-model ProjectAssignmentEmployee {
-  id                String   @id @default(cuid())
-  assignmentId      String
-  employeeId        String
-  allocationPercent Int?     @default(100)
-  createdAt         DateTime @default(now())
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model invoice {
+  id                                         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                     String            @db.Uuid
+  client_id                                  String            @db.Uuid
+  project_id                                 String            @db.Uuid
+  kind                                       String            @default("REGULAR")
+  period_start                               DateTime          @db.Date
+  period_end                                 DateTime          @db.Date
+  invoice_number                             String
+  status                                     String
+  supplier_snapshot                          Json
+  customer_snapshot                          Json
+  place_of_supply                            String            @db.Char(2)
+  sac_code                                   String
+  subtotal_paise                             BigInt
+  cgst_paise                                 BigInt            @default(0)
+  sgst_paise                                 BigInt            @default(0)
+  igst_paise                                 BigInt            @default(0)
+  total_paise                                BigInt
+  issued_on                                  DateTime          @db.Date
+  due_date                                   DateTime          @db.Date
+  policy_snapshot                            Json
+  void_reason                                String?
+  file_id                                    String?           @db.Uuid
+  version                                    Int               @default(1)
+  credit_note                                credit_note[]
+  client_invoice_client_idToclient           client            @relation("invoice_client_idToclient", fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  client_invoice_client_id_org_idToclient    client            @relation("invoice_client_id_org_idToclient", fields: [client_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  file_object                                file_object?      @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization                               organization      @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project_invoice_project_idToproject        project           @relation("invoice_project_idToproject", fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project_invoice_project_id_org_idToproject project           @relation("invoice_project_id_org_idToproject", fields: [project_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_line                               invoice_line[]
+  invoice_payment                            invoice_payment[]
 
-  assignment ProjectAssignment @relation(fields: [assignmentId], references: [id])
-  employee   User              @relation(fields: [employeeId], references: [id])
-
-  @@unique([assignmentId, employeeId])
-  @@map("project_assignment_employees")
+  @@unique([org_id, invoice_number])
+  @@unique([org_id, project_id, period_start], map: "ux_invoice_regular", where: raw("((status <> 'VOID'::text) AND (kind = 'REGULAR'::text))"))
 }
 
-model Invoice {
-  id            String        @id @default(cuid())
-  invoiceNumber String        @unique
-  clientId      String
-  projectId     String
-  billingPeriod String
-  invoiceDate   DateTime      @default(now())
-  invoiceFormat InvoiceFormat
-  status        InvoiceStatus @default(GENERATED)
-  labourCharges Float
-  gstAmount     Float
-  invoiceAmount Float
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model invoice_line {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id         String             @db.Uuid
+  kind               String             @default("ATTENDANCE")
+  attendance_day_id  String             @unique(map: "ux_invline_day", where: raw("((voided_at IS NULL) AND (kind = 'ATTENDANCE'::text))")) @db.Uuid
+  adjusts_line_id    String?            @db.Uuid
+  source_change_id   String?            @unique(map: "ux_invline_change", where: raw("((voided_at IS NULL) AND (kind = 'ADJUSTMENT'::text))")) @db.Uuid
+  day_fraction       Decimal            @db.Decimal(3, 2)
+  bill_rate_paise    BigInt
+  allowance_paise    BigInt             @default(0)
+  line_total_paise   BigInt
+  voided_at          DateTime?          @db.Timestamptz(6)
+  credit_note_line   credit_note_line[]
+  invoice_line       invoice_line?      @relation("invoice_lineToinvoice_line", fields: [adjusts_line_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_invoice_line invoice_line[]     @relation("invoice_lineToinvoice_line")
+  attendance_day     attendance_day     @relation(fields: [attendance_day_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice            invoice            @relation(fields: [invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attendance_change  attendance_change? @relation(fields: [source_change_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
 
-  client  Client  @relation(fields: [clientId], references: [id])
-  project Project @relation(fields: [projectId], references: [id])
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model invoice_payment {
+  id                      String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  invoice_id              String                   @db.Uuid
+  entry_type              String
+  amount_paise            BigInt
+  received_on             DateTime                 @db.Date
+  method                  String
+  reference               String?
+  reversal_of             String?                  @unique @db.Uuid
+  note                    String?
+  recorded_by             String                   @db.Uuid
+  invoice                 invoice                  @relation(fields: [invoice_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account            user_account             @relation(fields: [recorded_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_payment         invoice_payment?         @relation("invoice_paymentToinvoice_payment", fields: [reversal_of], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  other_invoice_payment   invoice_payment?         @relation("invoice_paymentToinvoice_payment")
+  payment_reference_claim payment_reference_claim?
+}
 
-  @@index([clientId])
-  @@index([projectId])
-  @@map("invoices")
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model job_role {
+  id                                               String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                           String       @db.Uuid
+  code                                             String
+  name                                             String
+  bill_rate_paise                                  BigInt
+  cost_rate_paise                                  BigInt
+  night_allowance_paise                            BigInt       @default(0)
+  other_allowance_paise                            BigInt       @default(0)
+  active                                           Boolean      @default(true)
+  version                                          Int          @default(1)
+  organization                                     organization @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  placement_placement_job_role_idTojob_role        placement[]  @relation("placement_job_role_idTojob_role")
+  placement_placement_job_role_id_org_idTojob_role placement[]  @relation("placement_job_role_id_org_idTojob_role")
+
+  @@unique([id, org_id])
+  @@unique([org_id, code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model leave_ledger_entry {
+  id                                                        String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id                                               String       @db.Uuid
+  leave_type_id                                             String       @db.Uuid
+  entry_type                                                String
+  days_delta                                                Decimal      @db.Decimal(6, 2)
+  effective_date                                            DateTime     @db.Date
+  request_id                                                String?      @db.Uuid
+  created_by                                                String       @db.Uuid
+  note                                                      String?
+  user_account_leave_ledger_entry_created_byTouser_account  user_account @relation("leave_ledger_entry_created_byTouser_account", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_leave_ledger_entry_employee_idTouser_account user_account @relation("leave_ledger_entry_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  leave_type                                                leave_type   @relation(fields: [leave_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request                                                   request?     @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model leave_request_detail {
+  request_id     String     @id @db.Uuid
+  leave_type_id  String     @db.Uuid
+  from_date      DateTime   @db.Date
+  to_date        DateTime   @db.Date
+  requested_days Decimal    @db.Decimal(6, 2)
+  reason         String?
+  leave_type     leave_type @relation(fields: [leave_type_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request        request    @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model leave_type {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id               String                 @db.Uuid
+  code                 String
+  name                 String
+  paid                 Boolean                @default(false)
+  billable             Boolean                @default(false)
+  annual_days          Decimal                @default(0) @db.Decimal(6, 2)
+  accrual_rule         Json?
+  carry_forward_rule   Json?
+  active               Boolean                @default(true)
+  attendance_day       attendance_day[]
+  leave_ledger_entry   leave_ledger_entry[]
+  leave_request_detail leave_request_detail[]
+  organization         organization           @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([org_id, code])
+}
+
+model notification {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  user_id      String       @db.Uuid
+  type         String
+  deep_link    String
+  read_at      DateTime?    @db.Timestamptz(6)
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  user_account user_account @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model number_series {
+  org_id       String       @db.Uuid
+  doc_type     String
+  fiscal_year  String
+  next_no      Int          @default(1)
+  organization organization @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([org_id, doc_type, fiscal_year])
+}
+
+model organization {
+  id                                                 String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name                                               String
+  legal_name                                         String?
+  address                                            String?
+  city                                               String?
+  state                                              String?
+  state_code                                         String?                   @db.Char(2)
+  pin_code                                           String?
+  country                                            String                    @default("IN")
+  gstin                                              String?
+  logo_file_id                                       String?                   @db.Uuid
+  settings                                           Json                      @default("{}")
+  version                                            Int                       @default(1)
+  activity_event                                     activity_event[]
+  advance                                            advance[]
+  attendance_day                                     attendance_day[]
+  client                                             client[]
+  credit_note                                        credit_note[]
+  file_object_file_object_org_idToorganization       file_object[]             @relation("file_object_org_idToorganization")
+  holiday                                            holiday[]
+  import_batch                                       import_batch[]
+  invoice                                            invoice[]
+  job_role                                           job_role[]
+  leave_type                                         leave_type[]
+  number_series                                      number_series[]
+  file_object_organization_logo_file_idTofile_object file_object?              @relation("organization_logo_file_idTofile_object", fields: [logo_file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_run                                            pay_run[]
+  payment_reference_claim                            payment_reference_claim[]
+  placement                                          placement[]
+  policy_config                                      policy_config[]
+  project                                            project[]
+  request                                            request[]
+  user_account                                       user_account[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model outbox_event {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id       String    @db.Uuid
+  event_type   String
+  aggregate_id String    @db.Uuid
+  payload      Json
+  status       String    @default("PENDING")
+  attempts     Int       @default(0)
+  available_at DateTime  @default(now()) @db.Timestamptz(6)
+  locked_at    DateTime? @db.Timestamptz(6)
+  last_error   String?
+
+  @@index([status, available_at], map: "ix_outbox", where: raw("(status = ANY (ARRAY['PENDING'::text, 'FAILED'::text]))"))
+}
+
+model password_reset_token {
+  token_hash   String       @id
+  user_id      String       @db.Uuid
+  expires_at   DateTime     @db.Timestamptz(6)
+  used_at      DateTime?    @db.Timestamptz(6)
+  user_account user_account @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model pay_adjustment {
+  id                                                    String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id                                           String             @db.Uuid
+  source_change_id                                      String?            @unique @db.Uuid
+  amount_paise                                          BigInt
+  reason                                                String
+  status                                                String             @default("PENDING")
+  created_by                                            String             @db.Uuid
+  user_account_pay_adjustment_created_byTouser_account  user_account       @relation("pay_adjustment_created_byTouser_account", fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_pay_adjustment_employee_idTouser_account user_account       @relation("pay_adjustment_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attendance_change                                     attendance_change? @relation(fields: [source_change_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line_item                                         pay_line_item?
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model pay_line {
+  id                                              String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pay_run_id                                      String                 @db.Uuid
+  employee_id                                     String                 @db.Uuid
+  gross_paise                                     BigInt
+  net_paise                                       BigInt
+  status                                          String                 @default("PENDING")
+  paid_at                                         DateTime?              @db.Timestamptz(6)
+  paid_by                                         String?                @db.Uuid
+  payment_reference                               String?
+  bank_last4                                      String?
+  payslip_snapshot                                Json?
+  payslip_file_id                                 String?                @db.Uuid
+  version                                         Int                    @default(1)
+  advance_ledger_entry                            advance_ledger_entry[]
+  user_account_pay_line_employee_idTouser_account user_account           @relation("pay_line_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_pay_line_paid_byTouser_account     user_account?          @relation("pay_line_paid_byTouser_account", fields: [paid_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_run                                         pay_run                @relation(fields: [pay_run_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  file_object                                     file_object?           @relation(fields: [payslip_file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line_item                                   pay_line_item[]
+
+  @@unique([pay_run_id, employee_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model pay_line_item {
+  id                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  pay_line_id        String?           @db.Uuid
+  settlement_id      String?           @db.Uuid
+  kind               String
+  attendance_day_id  String?           @db.Uuid
+  expense_request_id String?           @unique(map: "ux_item_claim", where: raw("((voided_at IS NULL) AND (expense_request_id IS NOT NULL))")) @db.Uuid
+  recovery_id        String?           @db.Uuid
+  adjustment_id      String?           @unique(map: "ux_item_adj", where: raw("((voided_at IS NULL) AND (adjustment_id IS NOT NULL))")) @db.Uuid
+  amount_paise       BigInt
+  description        String
+  voided_at          DateTime?         @db.Timestamptz(6)
+  pay_adjustment     pay_adjustment?   @relation(fields: [adjustment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  attendance_day     attendance_day?   @relation(fields: [attendance_day_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  expense_claim      expense_claim?    @relation(fields: [expense_request_id], references: [request_id], onDelete: NoAction, onUpdate: NoAction)
+  pay_line           pay_line?         @relation(fields: [pay_line_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  expense_recovery   expense_recovery? @relation(fields: [recovery_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  settlement         settlement?       @relation(fields: [settlement_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([attendance_day_id, kind], map: "ux_item_day", where: raw("((voided_at IS NULL) AND (attendance_day_id IS NOT NULL))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+model pay_run {
+  id              String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id          String        @db.Uuid
+  period_start    DateTime      @db.Date
+  period_end      DateTime      @db.Date
+  status          String
+  policy_snapshot Json
+  locked_at       DateTime?     @db.Timestamptz(6)
+  locked_by       String?       @db.Uuid
+  version         Int           @default(1)
+  pay_line        pay_line[]
+  user_account    user_account? @relation(fields: [locked_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization    organization  @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model payment_reference_claim {
+  org_id          String          @db.Uuid
+  client_id       String          @db.Uuid
+  reference_norm  String
+  payment_id      String          @unique @db.Uuid
+  client          client          @relation(fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization    organization    @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  invoice_payment invoice_payment @relation(fields: [payment_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([org_id, client_id, reference_norm])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This table contains exclusion constraints and requires additional setup for migrations. Visit https://pris.ly/d/exclusion-constraints for more info.
+model placement {
+  id                                                      String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                                  String             @db.Uuid
+  employee_id                                             String             @db.Uuid
+  project_id                                              String             @db.Uuid
+  job_role_id                                             String             @db.Uuid
+  supervisor_id                                           String?            @db.Uuid
+  start_date                                              DateTime           @db.Date
+  end_date                                                DateTime?          @db.Date
+  end_reason                                              String?
+  cost_rate_paise                                         BigInt?
+  bill_rate_paise                                         BigInt?
+  night_allowance_paise                                   BigInt?
+  other_allowance_paise                                   BigInt?
+  default_night_shift                                     Boolean            @default(false)
+  weekly_off_days                                         Int[]              @default([]) @db.SmallInt
+  voided_at                                               DateTime?          @db.Timestamptz(6)
+  version                                                 Int                @default(1)
+  attendance_day                                          attendance_day[]
+  expense_recovery                                        expense_recovery[]
+  user_account_placement_employee_idTouser_account        user_account       @relation("placement_employee_idTouser_account", fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_placement_employee_id_org_idTouser_account user_account       @relation("placement_employee_id_org_idTouser_account", fields: [employee_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  job_role_placement_job_role_idTojob_role                job_role           @relation("placement_job_role_idTojob_role", fields: [job_role_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  job_role_placement_job_role_id_org_idTojob_role         job_role           @relation("placement_job_role_id_org_idTojob_role", fields: [job_role_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  organization                                            organization       @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project_placement_project_idToproject                   project            @relation("placement_project_idToproject", fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project_placement_project_id_org_idToproject            project            @relation("placement_project_id_org_idToproject", fields: [project_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_placement_supervisor_idTouser_account      user_account?      @relation("placement_supervisor_idTouser_account", fields: [supervisor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  timesheet_day                                           timesheet_day[]
+}
+
+model policy_config {
+  id             String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id         String       @db.Uuid
+  project_id     String?      @db.Uuid
+  version_no     Int
+  effective_from DateTime     @db.Date
+  rules          Json
+  created_by     String       @db.Uuid
+  user_account   user_account @relation(fields: [created_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization   organization @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  project        project?     @relation(fields: [project_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([org_id, project_id, version_no])
+}
+
+model profile_change_detail {
+  request_id            String        @id @db.Uuid
+  requested_changes_enc Bytes
+  applied_at            DateTime?     @db.Timestamptz(6)
+  applied_by            String?       @db.Uuid
+  user_account          user_account? @relation(fields: [applied_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request               request       @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model project {
+  id                                             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                         String          @db.Uuid
+  kind                                           String          @default("CLIENT")
+  client_id                                      String?         @db.Uuid
+  name                                           String
+  status                                         String
+  start_date                                     DateTime        @db.Date
+  end_date                                       DateTime?       @db.Date
+  site_address                                   String?
+  site_city                                      String?
+  site_state                                     String?
+  site_state_code                                String?         @db.Char(2)
+  site_pin_code                                  String?
+  version                                        Int             @default(1)
+  advance                                        advance[]
+  holiday                                        holiday[]
+  invoice_invoice_project_idToproject            invoice[]       @relation("invoice_project_idToproject")
+  invoice_invoice_project_id_org_idToproject     invoice[]       @relation("invoice_project_id_org_idToproject")
+  placement_placement_project_idToproject        placement[]     @relation("placement_project_idToproject")
+  placement_placement_project_id_org_idToproject placement[]     @relation("placement_project_id_org_idToproject")
+  policy_config                                  policy_config[]
+  client_project_client_idToclient               client?         @relation("project_client_idToclient", fields: [client_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  client_project_client_id_org_idToclient        client?         @relation("project_client_id_org_idToclient", fields: [client_id, org_id], references: [id, org_id], onDelete: NoAction, onUpdate: NoAction)
+  organization                                   organization    @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([id, org_id])
+}
+
+model push_token {
+  token          String         @id
+  session_id     String         @db.Uuid
+  invalid_at     DateTime?      @db.Timestamptz(6)
+  device_session device_session @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model request {
+  id                                                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                                 String                 @db.Uuid
+  type                                                   String
+  requester_id                                           String                 @db.Uuid
+  subject_employee_id                                    String                 @db.Uuid
+  assigned_to_id                                         String?                @db.Uuid
+  status                                                 String                 @default("WAITING")
+  summary                                                String
+  created_at                                             DateTime               @default(now()) @db.Timestamptz(6)
+  version                                                Int                    @default(1)
+  attendance_change                                      attendance_change[]
+  expense_claim                                          expense_claim?
+  leave_ledger_entry                                     leave_ledger_entry[]
+  leave_request_detail                                   leave_request_detail?
+  profile_change_detail                                  profile_change_detail?
+  user_account_request_assigned_to_idTouser_account      user_account?          @relation("request_assigned_to_idTouser_account", fields: [assigned_to_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  organization                                           organization           @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_request_requester_idTouser_account        user_account           @relation("request_requester_idTouser_account", fields: [requester_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_account_request_subject_employee_idTouser_account user_account           @relation("request_subject_employee_idTouser_account", fields: [subject_employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request_event                                          request_event[]
+  request_message                                        request_message[]
+  timesheet_week                                         timesheet_week[]
+
+  @@index([org_id, status, assigned_to_id, created_at], map: "ix_request_inbox")
+}
+
+model request_event {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id   String       @db.Uuid
+  actor_id     String       @db.Uuid
+  event_type   String
+  payload      Json         @default("{}")
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  user_account user_account @relation(fields: [actor_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request      request      @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model request_message {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  request_id   String       @db.Uuid
+  author_id    String       @db.Uuid
+  body         String
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+  user_account user_account @relation(fields: [author_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request      request      @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model security_audit_log {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id      String?  @db.Uuid
+  actor_id    String?  @db.Uuid
+  action      String
+  entity_type String?
+  entity_id   String?  @db.Uuid
+  result      String
+  metadata    Json?
+  request_id  String?
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model settlement {
+  id                   String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id          String                 @db.Uuid
+  last_working_date    DateTime               @db.Date
+  status               String
+  snapshot             Json?
+  net_paise            BigInt                 @default(0)
+  payment_reference    String?
+  paid_at              DateTime?              @db.Timestamptz(6)
+  file_id              String?                @db.Uuid
+  version              Int                    @default(1)
+  advance_ledger_entry advance_ledger_entry[]
+  pay_line_item        pay_line_item[]
+  user_account         user_account           @relation(fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  file_object          file_object?           @relation(fields: [file_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([employee_id, last_working_date], map: "ux_settlement_live", where: raw("(status <> 'CANCELLED'::text)"))
+}
+
+model step_up_challenge {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String         @db.Uuid
+  nonce          Bytes
+  action         String
+  resource_hash  String
+  expires_at     DateTime       @db.Timestamptz(6)
+  used_at        DateTime?      @db.Timestamptz(6)
+  device_session device_session @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model step_up_credential {
+  user_id         String       @id @db.Uuid
+  pin_hash        String
+  failed_attempts Int          @default(0)
+  locked_until    DateTime?    @db.Timestamptz(6)
+  user_account    user_account @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model step_up_grant {
+  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  session_id     String         @db.Uuid
+  action         String
+  resource_hash  String
+  token_hash     String         @unique
+  expires_at     DateTime       @db.Timestamptz(6)
+  consumed_at    DateTime?      @db.Timestamptz(6)
+  device_session device_session @relation(fields: [session_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+model timesheet_day {
+  timesheet_week_id String         @db.Uuid
+  work_date         DateTime       @db.Date
+  placement_id      String?        @db.Uuid
+  status            String
+  note              String?
+  placement         placement?     @relation(fields: [placement_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  timesheet_week    timesheet_week @relation(fields: [timesheet_week_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@id([timesheet_week_id, work_date])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model timesheet_week {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employee_id   String          @db.Uuid
+  week_start    DateTime        @db.Date
+  status        String
+  request_id    String?         @db.Uuid
+  version       Int             @default(1)
+  timesheet_day timesheet_day[]
+  user_account  user_account    @relation(fields: [employee_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  request       request?        @relation(fields: [request_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([employee_id, week_start])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model user_account {
+  id                                                                  String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  org_id                                                              String                  @db.Uuid
+  role                                                                String
+  full_name                                                           String
+  email                                                               String?                 @db.Citext
+  mobile                                                              String?
+  password_hash                                                       String?
+  status                                                              String                  @default("ACTIVE")
+  joined_on                                                           DateTime?               @db.Date
+  exited_on                                                           DateTime?               @db.Date
+  employee_code                                                       String?
+  bank_account_name_enc                                               Bytes?
+  bank_account_no_enc                                                 Bytes?
+  bank_ifsc_enc                                                       Bytes?
+  bank_last4                                                          String?
+  id_number_enc                                                       Bytes?
+  id_last4                                                            String?
+  address                                                             String?
+  version                                                             Int                     @default(1)
+  activity_comment                                                    activity_comment[]
+  activity_event                                                      activity_event[]
+  advance_advance_created_byTouser_account                            advance[]               @relation("advance_created_byTouser_account")
+  advance_advance_employee_idTouser_account                           advance[]               @relation("advance_employee_idTouser_account")
+  advance_advance_employee_id_org_idTouser_account                    advance[]               @relation("advance_employee_id_org_idTouser_account")
+  advance_ledger_entry_advance_ledger_entry_created_byTouser_account  advance_ledger_entry[]  @relation("advance_ledger_entry_created_byTouser_account")
+  advance_ledger_entry_advance_ledger_entry_employee_idTouser_account advance_ledger_entry[]  @relation("advance_ledger_entry_employee_idTouser_account")
+  attendance_change                                                   attendance_change[]
+  attendance_day_attendance_day_employee_idTouser_account             attendance_day[]        @relation("attendance_day_employee_idTouser_account")
+  attendance_day_attendance_day_employee_id_org_idTouser_account      attendance_day[]        @relation("attendance_day_employee_id_org_idTouser_account")
+  attendance_day_attendance_day_marked_by_idTouser_account            attendance_day[]        @relation("attendance_day_marked_by_idTouser_account")
+  device_session                                                      device_session[]
+  expense_claim                                                       expense_claim[]
+  expense_recovery_expense_recovery_approved_byTouser_account         expense_recovery[]      @relation("expense_recovery_approved_byTouser_account")
+  expense_recovery_expense_recovery_employee_idTouser_account         expense_recovery[]      @relation("expense_recovery_employee_idTouser_account")
+  file_object                                                         file_object[]
+  import_batch                                                        import_batch[]
+  invoice_payment                                                     invoice_payment[]
+  leave_ledger_entry_leave_ledger_entry_created_byTouser_account      leave_ledger_entry[]    @relation("leave_ledger_entry_created_byTouser_account")
+  leave_ledger_entry_leave_ledger_entry_employee_idTouser_account     leave_ledger_entry[]    @relation("leave_ledger_entry_employee_idTouser_account")
+  notification                                                        notification[]
+  password_reset_token                                                password_reset_token[]
+  pay_adjustment_pay_adjustment_created_byTouser_account              pay_adjustment[]        @relation("pay_adjustment_created_byTouser_account")
+  pay_adjustment_pay_adjustment_employee_idTouser_account             pay_adjustment[]        @relation("pay_adjustment_employee_idTouser_account")
+  pay_line_pay_line_employee_idTouser_account                         pay_line[]              @relation("pay_line_employee_idTouser_account")
+  pay_line_pay_line_paid_byTouser_account                             pay_line[]              @relation("pay_line_paid_byTouser_account")
+  pay_run                                                             pay_run[]
+  placement_placement_employee_idTouser_account                       placement[]             @relation("placement_employee_idTouser_account")
+  placement_placement_employee_id_org_idTouser_account                placement[]             @relation("placement_employee_id_org_idTouser_account")
+  placement_placement_supervisor_idTouser_account                     placement[]             @relation("placement_supervisor_idTouser_account")
+  policy_config                                                       policy_config[]
+  profile_change_detail                                               profile_change_detail[]
+  request_request_assigned_to_idTouser_account                        request[]               @relation("request_assigned_to_idTouser_account")
+  request_request_requester_idTouser_account                          request[]               @relation("request_requester_idTouser_account")
+  request_request_subject_employee_idTouser_account                   request[]               @relation("request_subject_employee_idTouser_account")
+  request_event                                                       request_event[]
+  request_message                                                     request_message[]
+  settlement                                                          settlement[]
+  step_up_credential                                                  step_up_credential?
+  timesheet_week                                                      timesheet_week[]
+  organization                                                        organization            @relation(fields: [org_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+  user_preference                                                     user_preference?
+  user_scope                                                          user_scope[]            @ignore
+
+  @@unique([id, org_id])
+  @@unique([org_id, email], map: "ux_user_email", where: raw("(status <> 'ARCHIVED'::text)"))
+  @@unique([org_id, mobile], map: "ux_user_mobile", where: raw("(status <> 'ARCHIVED'::text)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model user_preference {
+  user_id            String       @id @db.Uuid
+  locale             String       @default("en")
+  notification_prefs Json         @default("{}")
+  user_account       user_account @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// The underlying table does not contain a valid unique identifier and can therefore currently not be handled by Prisma Client.
+model user_scope {
+  user_id      String       @db.Uuid
+  scope_type   String
+  scope_id     String?      @db.Uuid
+  user_account user_account @relation(fields: [user_id], references: [id], onDelete: NoAction, onUpdate: NoAction)
+
+  @@unique([user_id, scope_type, scope_id])
+  @@ignore
 }

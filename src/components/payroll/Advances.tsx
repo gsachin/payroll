@@ -104,6 +104,36 @@ function SummaryCard({
   );
 }
 
+function mapAdvanceRecord(record: AdvanceRecord): Advance {
+  const outstanding = Math.max(0, record.amount - record.autoDeducted);
+  return {
+    ...record,
+    project: record.project.name,
+    initials: record.employee.name
+      .split(" ")
+      .map((part) => part[0])
+      .filter(Boolean)
+      .slice(0, 2)
+      .join("")
+      .toUpperCase(),
+    name: record.employee.name,
+    phone: record.employee.employeeCode ?? record.employee.mobileNumber ?? "-",
+    projectName: record.project.name,
+    role: record.reason ?? "-",
+    deducted: record.autoDeducted,
+    outstanding,
+    notDeducted: outstanding,
+    status:
+      outstanding === 0
+        ? "Repaid"
+        : record.autoDeducted > 0
+          ? "Partial"
+          : "Not Deducted",
+    lastDeducted: record.autoDeducted > 0 ? record.updatedAt : "-",
+    color: "bg-green-100 text-green-700",
+  };
+}
+
 export default function Advances() {
   const [client, setClient] = useState("");
   const [project, setProject] = useState("");
@@ -176,40 +206,7 @@ export default function Advances() {
       const response = await fetch("/api/advances");
       if (!response.ok) throw new Error("Unable to load advance transactions.");
       const records = (await response.json()) as AdvanceRecord[];
-      setAdvanceRows(
-        records.map((record) => {
-          const outstanding = Math.max(0, record.amount - record.autoDeducted);
-          return {
-            ...record,
-            project: record.project.name,
-            initials: record.employee.name
-              .split(" ")
-              .map((part) => part[0])
-              .filter(Boolean)
-              .slice(0, 2)
-              .join("")
-              .toUpperCase(),
-            name: record.employee.name,
-            phone:
-              record.employee.employeeCode ??
-              record.employee.mobileNumber ??
-              "-",
-            projectName: record.project.name,
-            role: record.reason ?? "-",
-            deducted: record.autoDeducted,
-            outstanding,
-            notDeducted: outstanding,
-            status:
-              outstanding === 0
-                ? "Repaid"
-                : record.autoDeducted > 0
-                  ? "Partial"
-                  : "Not Deducted",
-            lastDeducted: record.autoDeducted > 0 ? record.updatedAt : "-",
-            color: "bg-green-100 text-green-700",
-          };
-        }),
-      );
+      setAdvanceRows(records.map(mapAdvanceRecord));
       setAdvanceError(null);
     } catch (error) {
       setAdvanceError(
@@ -223,7 +220,35 @@ export default function Advances() {
   }
 
   useEffect(() => {
-    void loadAdvances();
+    let cancelled = false;
+
+    async function loadInitialAdvances() {
+      try {
+        const response = await fetch("/api/advances");
+        if (!response.ok) {
+          throw new Error("Unable to load advance transactions.");
+        }
+        const records = (await response.json()) as AdvanceRecord[];
+        if (cancelled) return;
+        setAdvanceRows(records.map(mapAdvanceRecord));
+        setAdvanceError(null);
+      } catch (error) {
+        if (!cancelled) {
+          setAdvanceError(
+            error instanceof Error
+              ? error.message
+              : "Unable to load advance transactions.",
+          );
+        }
+      } finally {
+        if (!cancelled) setIsLoadingAdvances(false);
+      }
+    }
+
+    void loadInitialAdvances();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -776,7 +801,7 @@ export default function Advances() {
                 ))}
             </select>
             <p className="mt-1 text-[11px] text-slate-500">
-              Project will be auto-assigned based on employee's active project
+              Project will be auto-assigned based on employee&apos;s active project
               (if any)
             </p>
           </div>

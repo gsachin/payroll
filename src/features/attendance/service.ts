@@ -1,4 +1,5 @@
-import { AttendanceStatus, Role } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
+import { AttendanceStatus, Role } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import {
   AttendanceListItem,
@@ -17,7 +18,7 @@ function normalizeDate(date: Date) {
 function toListItem(attendance: {
   id: string;
   employeeId: string;
-  employee: { id: string; name: string; organizationId: string | null; organization?: { name: string } | null };
+  employee: { id: string; name: string; organization?: { name: string } | null };
   organizationId: string | null;
   organization: { id: string; name: string } | null;
   date: Date;
@@ -39,7 +40,7 @@ function toListItem(attendance: {
     id: attendance.id,
     employeeId: attendance.employeeId,
     employeeName: attendance.employee.name,
-    organizationId: attendance.organizationId,
+    organizationId: attendance.organizationId ?? "",
     organizationName: attendance.organization?.name ?? attendance.employee.organization?.name ?? "",
     date: attendance.date.toISOString(),
     status: attendance.status,
@@ -60,7 +61,7 @@ function toListItem(attendance: {
 }
 
 export async function listEmployees(actor: { role: Role; organizationId?: string | null }) {
-  const where: any = { role: "EMPLOYEE" };
+  const where: Prisma.UserWhereInput = { role: "EMPLOYEE" };
   if (actor.role === "ADMIN") {
     where.organizationId = actor.organizationId;
   }
@@ -91,7 +92,7 @@ export async function listEmployees(actor: { role: Role; organizationId?: string
 }
 
 export async function listAttendance(input: AttendanceQueryInput, actor: { id: string; role: Role; organizationId?: string | null }) {
-  const where: any = {};
+  const where: Prisma.AttendanceWhereInput = {};
 
   if (input.employeeId) {
     where.employeeId = input.employeeId;
@@ -102,15 +103,16 @@ export async function listAttendance(input: AttendanceQueryInput, actor: { id: s
   }
 
   if (input.startDate || input.endDate) {
-    where.date = {};
+    const dateFilter: Prisma.DateTimeFilter = {};
     if (input.startDate) {
-      where.date.gte = normalizeDate(new Date(input.startDate));
+      dateFilter.gte = normalizeDate(new Date(input.startDate));
     }
     if (input.endDate) {
       const endDate = normalizeDate(new Date(input.endDate));
       endDate.setUTCHours(23, 59, 59, 999);
-      where.date.lte = endDate;
+      dateFilter.lte = endDate;
     }
+    where.date = dateFilter;
   }
 
   if (actor.role === "EMPLOYEE") {
@@ -141,7 +143,7 @@ export async function listDailyAttendance(
   const endDate = new Date(normalizedDate);
   endDate.setUTCHours(23, 59, 59, 999);
 
-  const employeeWhere: any = { role: "EMPLOYEE" };
+  const employeeWhere: Prisma.UserWhereInput = { role: "EMPLOYEE" };
   if (actor.role === "ADMIN") {
     employeeWhere.organizationId = actor.organizationId;
   }
@@ -153,8 +155,8 @@ export async function listDailyAttendance(
   if (options?.search) {
     const query = options.search.trim();
     employeeWhere.OR = [
-      { name: { contains: query, mode: "insensitive" } },
-      { email: { contains: query, mode: "insensitive" } },
+      { name: { contains: query } },
+      { email: { contains: query } },
     ];
   }
 
@@ -293,7 +295,7 @@ export async function markAttendance(input: MarkAttendanceInput, actor: { id: st
     },
   });
 
-  return toListItem(attendance as any);
+  return toListItem(attendance);
 }
 
 export async function bulkMarkAttendance(input: BulkAttendanceInput, actor: { id: string; role: Role; organizationId?: string | null }) {
@@ -370,7 +372,7 @@ export async function bulkMarkAttendance(input: BulkAttendanceInput, actor: { id
         organization: { select: { id: true, name: true } },
       },
     });
-    results.push(toListItem(attendance as any));
+    results.push(toListItem(attendance));
   }
 
   return results;
@@ -433,7 +435,7 @@ export async function editAttendance(input: EditAttendanceInput, actor: { id: st
     },
   });
 
-  return toListItem(updated as any);
+  return toListItem(updated);
 }
 
 export async function getAttendanceReport(actor: { id: string; role: Role; organizationId?: string | null }, month: string) {
@@ -441,7 +443,7 @@ export async function getAttendanceReport(actor: { id: string; role: Role; organ
   const start = new Date(year, monthNumber - 1, 1);
   const end = new Date(year, monthNumber, 0, 23, 59, 59, 999);
 
-  const where: any = { date: { gte: start, lte: end } };
+  const where: Prisma.AttendanceWhereInput = { date: { gte: start, lte: end } };
   if (actor.role === "ADMIN") {
     where.organizationId = actor.organizationId;
   } else if (actor.role === "EMPLOYEE") {

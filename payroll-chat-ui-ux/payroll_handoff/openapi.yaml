@@ -1,0 +1,6089 @@
+openapi: 3.1.0
+info:
+  title: Payroll Mobile API
+  version: 0.2.0-draft
+servers:
+- url: /api/mobile/v1
+security:
+- bearer: []
+paths:
+  /app/config:
+    get:
+      operationId: getAppConfig
+      tags:
+      - Platform
+      x-service: PlatformService.getAppConfig
+      x-roles:
+      - PUBLIC
+      security: []
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/AppConfig'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/login:
+    post:
+      operationId: login
+      tags:
+      - Auth
+      x-service: AuthService.login
+      x-roles:
+      - PUBLIC
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Tokens'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/refresh:
+    post:
+      operationId: refresh
+      tags:
+      - Auth
+      x-service: AuthService.refresh
+      x-roles:
+      - PUBLIC
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Tokens'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/logout:
+    post:
+      operationId: logout
+      tags:
+      - Auth
+      x-service: AuthService.logout
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/password/forgot:
+    post:
+      operationId: forgotPassword
+      tags:
+      - Auth
+      x-service: AuthService.forgotPassword
+      x-roles:
+      - PUBLIC
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ForgotReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /auth/password/reset:
+    post:
+      operationId: resetPassword
+      tags:
+      - Auth
+      x-service: AuthService.resetPassword
+      x-roles:
+      - PUBLIC
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResetReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/password:
+    post:
+      operationId: changePassword
+      tags:
+      - Auth
+      x-service: AuthService.changePassword
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me:
+    get:
+      operationId: getMe
+      tags:
+      - Auth
+      x-service: AuthService.getMe
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Me'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/capabilities:
+    get:
+      operationId: getCapabilities
+      tags:
+      - AccessControl
+      x-service: AccessControl.getCapabilities
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Capabilities'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/preferences:
+    patch:
+      operationId: updatePreferences
+      tags:
+      - Auth
+      x-service: AuthService.updatePreferences
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Prefs'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Prefs'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/device-keys:
+    post:
+      operationId: registerDeviceKey
+      tags:
+      - StepUp
+      x-service: StepUpService.registerDeviceKey
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceKeyReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/step-up/pin:
+    post:
+      operationId: setPin
+      tags:
+      - StepUp
+      x-service: StepUpService.setPin
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PinReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/step-up/challenge:
+    post:
+      operationId: stepUpChallenge
+      tags:
+      - StepUp
+      x-service: StepUpService.stepUpChallenge
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChallengeReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Challenge'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/step-up/verify:
+    post:
+      operationId: stepUpVerify
+      tags:
+      - StepUp
+      x-service: StepUpService.stepUpVerify
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Grant'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /admin/users/{id}/step-up/reset:
+    post:
+      operationId: resetPin
+      tags:
+      - StepUp
+      x-service: StepUpService.resetPin
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /organization:
+    get:
+      operationId: getOrganization
+      tags:
+      - Setup
+      x-service: SetupService.getOrganization
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Org'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updateOrganization
+      tags:
+      - Setup
+      x-service: SetupService.updateOrganization
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Org'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Org'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /overview:
+    get:
+      operationId: getOverview
+      tags:
+      - Overview
+      x-service: OverviewService.getOverview
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Overview'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people:
+    get:
+      operationId: listPeople
+      tags:
+      - People
+      x-service: PeopleService.listPeople
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: role
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Person'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPerson
+      tags:
+      - People
+      x-service: PeopleService.createPerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Person'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people/{id}:
+    get:
+      operationId: getPerson
+      tags:
+      - People
+      x-service: PeopleService.getPerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Person'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    patch:
+      operationId: updatePerson
+      tags:
+      - People
+      x-service: PeopleService.updatePerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PersonPatch'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Person'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deleteTestPerson
+      tags:
+      - People
+      x-service: PeopleService.deleteTestPerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people/{id}/archive:
+    post:
+      operationId: archivePerson
+      tags:
+      - People
+      x-service: PeopleService.archivePerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Person'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people/{id}/exit:
+    post:
+      operationId: exitPerson
+      tags:
+      - People
+      x-service: PeopleService.exitPerson
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExitReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settlement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people/import/preview:
+    post:
+      operationId: previewImport
+      tags:
+      - Import
+      x-service: ImportService.previewImport
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ImportUpload'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ImportPreview'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /people/import/{batchId}/commit:
+    post:
+      operationId: commitImport
+      tags:
+      - Import
+      x-service: ImportService.commitImport
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: batchId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ImportPreview'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /settlements/{id}:
+    get:
+      operationId: getSettlement
+      tags:
+      - Settlement
+      x-service: SettlementService.getSettlement
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settlement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /settlements/{id}/finalise:
+    post:
+      operationId: finaliseSettlement
+      tags:
+      - Settlement
+      x-service: SettlementService.finaliseSettlement
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settlement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /settlements/{id}/pay:
+    post:
+      operationId: paySettlement
+      tags:
+      - Settlement
+      x-service: SettlementService.paySettlement
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoneyOutReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Settlement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /clients:
+    get:
+      operationId: listClients
+      tags:
+      - Setup
+      x-service: SetupService.listClients
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Client'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createClient
+      tags:
+      - Setup
+      x-service: SetupService.createClient
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Client'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Client'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /clients/{id}:
+    patch:
+      operationId: updateClient
+      tags:
+      - Setup
+      x-service: SetupService.updateClient
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Client'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Client'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /projects:
+    get:
+      operationId: listProjects
+      tags:
+      - Setup
+      x-service: SetupService.listProjects
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Project'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createProject
+      tags:
+      - Setup
+      x-service: SetupService.createProject
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /projects/{id}:
+    patch:
+      operationId: updateProject
+      tags:
+      - Setup
+      x-service: SetupService.updateProject
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Project'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Project'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /roles:
+    get:
+      operationId: listJobRoles
+      tags:
+      - Setup
+      x-service: SetupService.listJobRoles
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/JobRole'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createJobRole
+      tags:
+      - Setup
+      x-service: SetupService.createJobRole
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobRole'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/JobRole'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /roles/{id}:
+    patch:
+      operationId: updateJobRole
+      tags:
+      - Setup
+      x-service: SetupService.updateJobRole
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/JobRole'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/JobRole'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /placements:
+    get:
+      operationId: listPlacements
+      tags:
+      - Setup
+      x-service: SetupService.listPlacements
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: employeeId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: date
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Placement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPlacement
+      tags:
+      - Setup
+      x-service: SetupService.createPlacement
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Placement'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Placement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /placements/{id}:
+    patch:
+      operationId: updatePlacement
+      tags:
+      - Setup
+      x-service: SetupService.updatePlacement
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Placement'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Placement'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /holidays:
+    get:
+      operationId: listHolidays
+      tags:
+      - Setup
+      x-service: SetupService.listHolidays
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Holiday'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createHoliday
+      tags:
+      - Setup
+      x-service: SetupService.createHoliday
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Holiday'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Holiday'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/roster:
+    get:
+      operationId: getRoster
+      tags:
+      - Attendance
+      x-service: AttendanceService.getRoster
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - name: projectId
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: date
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Roster'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/batches:
+    post:
+      operationId: markAttendance
+      tags:
+      - Attendance
+      x-service: AttendanceService.markAttendance
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrantIfLocked'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BatchReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BatchResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/days/{id}:
+    patch:
+      operationId: correctDay
+      tags:
+      - Attendance
+      x-service: AttendanceService.correctDay
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrantIfLocked'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CorrectReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CorrectResult'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/days/{id}/history:
+    get:
+      operationId: getDayHistory
+      tags:
+      - Attendance
+      x-service: AttendanceService.getDayHistory
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Change'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/report:
+    get:
+      operationId: getAttendanceReport
+      tags:
+      - Report
+      x-service: ReportService.getAttendanceReport
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportRow'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /attendance/report/export:
+    post:
+      operationId: exportAttendance
+      tags:
+      - Report
+      x-service: ReportService.exportAttendance
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/FileRef'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/attendance:
+    get:
+      operationId: getMyAttendance
+      tags:
+      - Attendance
+      x-service: AttendanceService.getMyAttendance
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AttendanceDay'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /timesheets:
+    post:
+      operationId: saveTimesheet
+      tags:
+      - Timesheet
+      x-service: TimesheetService.saveTimesheet
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Timesheet'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Timesheet'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /timesheets/{id}:
+    get:
+      operationId: getTimesheet
+      tags:
+      - Timesheet
+      x-service: TimesheetService.getTimesheet
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Timesheet'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/summary:
+    get:
+      operationId: getPayrollSummary
+      tags:
+      - Payroll
+      x-service: PayrollService.getPayrollSummary
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PayLine'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/export:
+    post:
+      operationId: exportPayroll
+      tags:
+      - Report
+      x-service: ReportService.exportPayroll
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/FileRef'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/runs:
+    get:
+      operationId: listPayRuns
+      tags:
+      - Payroll
+      x-service: PayrollService.listPayRuns
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PayRun'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: draftPayRun
+      tags:
+      - Payroll
+      x-service: PayrollService.draftPayRun
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayRunReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayRun'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/runs/{id}:
+    get:
+      operationId: getPayRun
+      tags:
+      - Payroll
+      x-service: PayrollService.getPayRun
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayRun'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/runs/{id}/lock:
+    post:
+      operationId: lockPayRun
+      tags:
+      - Payroll
+      x-service: PayrollService.lockPayRun
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LockReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayRun'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/runs/{id}/void:
+    post:
+      operationId: voidPayRun
+      tags:
+      - Payroll
+      x-service: PayrollService.voidPayRun
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayRun'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/lines/{id}/pay:
+    post:
+      operationId: payLine
+      tags:
+      - Payroll
+      x-service: PayrollService.payLine
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MoneyOutReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayLine'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/lines/{id}/reverse:
+    post:
+      operationId: reversePayLine
+      tags:
+      - Payroll
+      x-service: PayrollService.reversePayLine
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayLine'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /payroll/adjustments:
+    get:
+      operationId: listAdjustments
+      tags:
+      - Payroll
+      x-service: PayrollService.listAdjustments
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Adjustment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createAdjustment
+      tags:
+      - Payroll
+      x-service: PayrollService.createAdjustment
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Adjustment'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Adjustment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/payslips:
+    get:
+      operationId: listMyPayslips
+      tags:
+      - Payroll
+      x-service: PayrollService.listMyPayslips
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/PayLine'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/payslips/{id}:
+    get:
+      operationId: getMyPayslip
+      tags:
+      - Payroll
+      x-service: PayrollService.getMyPayslip
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/PayLine'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /advances:
+    get:
+      operationId: listAdvances
+      tags:
+      - Advance
+      x-service: AdvanceService.listAdvances
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Advance'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: giveAdvance
+      tags:
+      - Advance
+      x-service: AdvanceService.giveAdvance
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdvanceReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Advance'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /advances/{id}/adjustments:
+    post:
+      operationId: adjustAdvance
+      tags:
+      - Advance
+      x-service: AdvanceService.adjustAdvance
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdvanceAdjustReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Advance'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/advances:
+    get:
+      operationId: listMyAdvances
+      tags:
+      - Advance
+      x-service: AdvanceService.listMyAdvances
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Advance'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /requests:
+    get:
+      operationId: listRequests
+      tags:
+      - Request
+      x-service: RequestService.listRequests
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: type
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createRequest
+      tags:
+      - Request
+      x-service: RequestService.createRequest
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequestReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /requests/{id}:
+    get:
+      operationId: getRequest
+      tags:
+      - Request
+      x-service: RequestService.getRequest
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /requests/{id}/messages:
+    post:
+      operationId: addMessage
+      tags:
+      - Request
+      x-service: RequestService.addMessage
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Message'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /requests/{id}/decision:
+    post:
+      operationId: decideRequest
+      tags:
+      - Request
+      x-service: RequestService.decideRequest
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DecisionReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /requests/{id}/cancel:
+    post:
+      operationId: cancelRequest
+      tags:
+      - Request
+      x-service: RequestService.cancelRequest
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Request'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /me/leave/balances:
+    get:
+      operationId: getLeaveBalances
+      tags:
+      - Leave
+      x-service: LeaveService.getLeaveBalances
+      x-roles:
+      - EMPLOYEE
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaveBalance'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /leave-types:
+    get:
+      operationId: listLeaveTypes
+      tags:
+      - Leave
+      x-service: LeaveService.listLeaveTypes
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/LeaveType'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createLeaveType
+      tags:
+      - Leave
+      x-service: LeaveService.createLeaveType
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LeaveType'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /leave-types/{id}:
+    patch:
+      operationId: updateLeaveType
+      tags:
+      - Leave
+      x-service: LeaveService.updateLeaveType
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LeaveType'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/LeaveType'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /expense-recoveries:
+    get:
+      operationId: listRecoveries
+      tags:
+      - Recovery
+      x-service: RecoveryService.listRecoveries
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Recovery'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createRecovery
+      tags:
+      - Recovery
+      x-service: RecoveryService.createRecovery
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Recovery'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Recovery'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/preview:
+    get:
+      operationId: previewInvoice
+      tags:
+      - Billing
+      x-service: BillingService.previewInvoice
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: projectId
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: month
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: kind
+        in: query
+        required: true
+        schema:
+          type: string
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invoice'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices:
+    post:
+      operationId: createInvoice
+      tags:
+      - Billing
+      x-service: BillingService.createInvoice
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InvoiceReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invoice'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    get:
+      operationId: listInvoices
+      tags:
+      - Billing
+      x-service: BillingService.listInvoices
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: clientId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Invoice'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/{id}:
+    get:
+      operationId: getInvoice
+      tags:
+      - Billing
+      x-service: BillingService.getInvoice
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invoice'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/{id}/void:
+    post:
+      operationId: voidInvoice
+      tags:
+      - Billing
+      x-service: BillingService.voidInvoice
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReasonReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Invoice'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/{id}/payments:
+    get:
+      operationId: listPayments
+      tags:
+      - Billing
+      x-service: BillingService.listPayments
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Payment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: recordPayment
+      tags:
+      - Billing
+      x-service: BillingService.recordPayment
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Payment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/{id}/payments/{paymentId}/reverse:
+    post:
+      operationId: reversePayment
+      tags:
+      - Billing
+      x-service: BillingService.reversePayment
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: paymentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReversalReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Payment'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /invoices/{id}/credit-notes:
+    post:
+      operationId: createCreditNote
+      tags:
+      - Billing
+      x-service: BillingService.createCreditNote
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditNoteReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/CreditNote'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /files/upload-url:
+    post:
+      operationId: createUpload
+      tags:
+      - File
+      x-service: FileService.createUpload
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UploadReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Upload'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /files/{id}/finalize:
+    post:
+      operationId: finalizeUpload
+      tags:
+      - File
+      x-service: FileService.finalizeUpload
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinalizeReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/FileRef'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /files/{id}/download-url:
+    post:
+      operationId: createDownload
+      tags:
+      - File
+      x-service: FileService.createDownload
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Download'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /activity:
+    get:
+      operationId: listActivity
+      tags:
+      - Activity
+      x-service: ActivityService.listActivity
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Activity'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /activity/{id}/comments:
+    post:
+      operationId: commentActivity
+      tags:
+      - Activity
+      x-service: ActivityService.commentActivity
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CommentReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /notifications:
+    get:
+      operationId: listNotifications
+      tags:
+      - Notification
+      x-service: NotificationService.listNotifications
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /notifications/{id}/read:
+    post:
+      operationId: readNotification
+      tags:
+      - Notification
+      x-service: NotificationService.readNotification
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /notifications/read-all:
+    post:
+      operationId: readAllNotifications
+      tags:
+      - Notification
+      x-service: NotificationService.readAllNotifications
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /devices/push-token:
+    post:
+      operationId: putPushToken
+      tags:
+      - Notification
+      x-service: NotificationService.putPushToken
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushReq'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    delete:
+      operationId: deletePushToken
+      tags:
+      - Notification
+      x-service: NotificationService.deletePushToken
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      - SUPERVISOR
+      - EMPLOYEE
+      - VIEWER
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Ok'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /policy:
+    get:
+      operationId: getPolicy
+      tags:
+      - Policy
+      x-service: PolicyService.getPolicy
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Policy'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+    post:
+      operationId: createPolicyVersion
+      tags:
+      - Policy
+      x-service: PolicyService.createPolicyVersion
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      x-step-up: true
+      parameters:
+      - $ref: '#/components/parameters/IdempotencyKey'
+      - $ref: '#/components/parameters/StepUpGrant'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Policy'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Policy'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+  /audit-log:
+    get:
+      operationId: listAuditLog
+      tags:
+      - Audit
+      x-service: AuditService.listAuditLog
+      x-roles:
+      - SUPER_ADMIN
+      - ADMIN
+      parameters:
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - data
+                - requestId
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/AuditEntry'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+                  requestId:
+                    type: string
+        default:
+          $ref: '#/components/responses/Error'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+  parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StepUpGrant:
+      name: X-Step-Up-Grant
+      in: header
+      required: true
+      schema:
+        type: string
+    StepUpGrantIfLocked:
+      name: X-Step-Up-Grant
+      in: header
+      required: false
+      description: Required when the date is in a locked pay period (Admin only)
+      schema:
+        type: string
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+            - error
+            - requestId
+            properties:
+              error:
+                $ref: '#/components/schemas/Error'
+              requestId:
+                type: string
+  schemas:
+    FieldError:
+      type: object
+      properties:
+        path:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+      required:
+      - path
+      - code
+      - message
+    Error:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+        details:
+          type: object
+      required:
+      - code
+      - message
+    Meta:
+      type: object
+      properties:
+        nextCursor:
+          type: string
+        hasMore:
+          type: boolean
+        policyVersion:
+          type: string
+        serverTime:
+          type: string
+          format: date-time
+    Ok:
+      type: object
+      properties:
+        ok:
+          type: boolean
+      required:
+      - ok
+    LoginReq:
+      type: object
+      properties:
+        identifier:
+          type: string
+        password:
+          type: string
+        deviceId:
+          type: string
+        deviceName:
+          type: string
+        sharedDevice:
+          type: boolean
+      required:
+      - identifier
+      - password
+      - deviceId
+      - sharedDevice
+    Tokens:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        refreshToken:
+          type: string
+        expiresIn:
+          type: integer
+      required:
+      - accessToken
+      - refreshToken
+      - expiresIn
+    RefreshReq:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+        deviceId:
+          type: string
+      required:
+      - refreshToken
+      - deviceId
+    ForgotReq:
+      type: object
+      properties:
+        identifier:
+          type: string
+      required:
+      - identifier
+    ResetReq:
+      type: object
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+      required:
+      - token
+      - newPassword
+    PasswordReq:
+      type: object
+      properties:
+        currentPassword:
+          type: string
+        newPassword:
+          type: string
+      required:
+      - currentPassword
+      - newPassword
+    AppConfig:
+      type: object
+      properties:
+        minVersionCode:
+          type: integer
+        latestVersionCode:
+          type: integer
+      required:
+      - minVersionCode
+      - latestVersionCode
+    Me:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - SUPER_ADMIN
+          - ADMIN
+          - SUPERVISOR
+          - EMPLOYEE
+          - VIEWER
+        orgName:
+          type: string
+        bankLast4:
+          type: string
+        idLast4:
+          type: string
+        mobile:
+          type: string
+      required:
+      - id
+      - fullName
+      - role
+      - orgName
+    Capabilities:
+      type: object
+      properties:
+        capabilities:
+          type: array
+          items:
+            type: string
+        gatedActions:
+          type: array
+          items:
+            type: string
+        policyVersion:
+          type: string
+      required:
+      - capabilities
+      - gatedActions
+      - policyVersion
+    Prefs:
+      type: object
+      properties:
+        locale:
+          type: string
+          enum:
+          - en
+          - hi
+        notificationPrefs:
+          type: object
+    DeviceKeyReq:
+      type: object
+      properties:
+        publicKey:
+          type: string
+        algorithm:
+          type: string
+      required:
+      - publicKey
+      - algorithm
+    ChallengeReq:
+      type: object
+      properties:
+        action:
+          type: string
+        resourceId:
+          type: string
+      required:
+      - action
+    Challenge:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        nonce:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - challengeId
+      - nonce
+      - expiresAt
+    VerifyReq:
+      type: object
+      properties:
+        action:
+          type: string
+        resourceId:
+          type: string
+        pin:
+          type: string
+        challengeId:
+          type: string
+          format: uuid
+        signature:
+          type: string
+      required:
+      - action
+    Grant:
+      type: object
+      properties:
+        grant:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - grant
+      - expiresAt
+    PinReq:
+      type: object
+      properties:
+        password:
+          type: string
+        pin:
+          type: string
+      required:
+      - password
+      - pin
+    Org:
+      type: object
+      properties:
+        name:
+          type: string
+        legalName:
+          type: string
+        address:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        stateCode:
+          type: string
+        pinCode:
+          type: string
+        gstin:
+          type: string
+        version:
+          type: integer
+      required:
+      - name
+      - version
+    Overview:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        headcount:
+          type: integer
+        presentToday:
+          type: integer
+        unmarkedToday:
+          type: integer
+        activeProjects:
+          type: integer
+        invoicedThisMonthPaise:
+          type: integer
+          format: int64
+          description: paise
+        waitingRequests:
+          type: integer
+      required:
+      - date
+      - headcount
+      - presentToday
+      - unmarkedToday
+      - activeProjects
+      - invoicedThisMonthPaise
+      - waitingRequests
+    Person:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - SUPER_ADMIN
+          - ADMIN
+          - SUPERVISOR
+          - EMPLOYEE
+          - VIEWER
+        email:
+          type: string
+        mobile:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - INACTIVE
+          - ARCHIVED
+        joinedOn:
+          type: string
+          format: date
+        exitedOn:
+          type: string
+          format: date
+        bankLast4:
+          type: string
+        idLast4:
+          type: string
+        version:
+          type: integer
+      required:
+      - id
+      - fullName
+      - role
+      - status
+      - version
+    PersonReq:
+      type: object
+      properties:
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - SUPER_ADMIN
+          - ADMIN
+          - SUPERVISOR
+          - EMPLOYEE
+          - VIEWER
+        email:
+          type: string
+        mobile:
+          type: string
+        joinedOn:
+          type: string
+          format: date
+        bankAccountName:
+          type: string
+        bankAccountNumber:
+          type: string
+        bankIfsc:
+          type: string
+        idNumber:
+          type: string
+        address:
+          type: string
+      required:
+      - fullName
+      - role
+      - joinedOn
+    PersonPatch:
+      type: object
+      properties:
+        fullName:
+          type: string
+        role:
+          type: string
+          enum:
+          - SUPER_ADMIN
+          - ADMIN
+          - SUPERVISOR
+          - EMPLOYEE
+          - VIEWER
+        email:
+          type: string
+        mobile:
+          type: string
+        version:
+          type: integer
+      required:
+      - version
+    ImportUpload:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+      required:
+      - fileId
+    ImportRowResult:
+      type: object
+      properties:
+        rowNo:
+          type: integer
+        action:
+          type: string
+          enum:
+          - CREATE
+          - UPDATE
+          - SKIP
+          - ERROR
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FieldError'
+      required:
+      - rowNo
+      - action
+    ImportPreview:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/ImportRowResult'
+        createCount:
+          type: integer
+        updateCount:
+          type: integer
+        skipCount:
+          type: integer
+      required:
+      - batchId
+      - rows
+      - createCount
+      - updateCount
+      - skipCount
+    ExitReq:
+      type: object
+      properties:
+        lastWorkingDate:
+          type: string
+          format: date
+        reason:
+          type: string
+          enum:
+          - RESIGNATION
+          - TERMINATION
+          - CONTRACT_END
+          - RETIREMENT
+          - OTHER
+        note:
+          type: string
+      required:
+      - lastWorkingDate
+      - reason
+    PayItem:
+      type: object
+      properties:
+        kind:
+          type: string
+        description:
+          type: string
+        workDate:
+          type: string
+          format: date
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+      required:
+      - kind
+      - description
+      - amountPaise
+    Settlement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        lastWorkingDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - PENDING
+          - FINALISED
+          - PAID
+          - CANCELLED
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayItem'
+        netPaise:
+          type: integer
+          format: int64
+          description: paise
+        fileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+      required:
+      - id
+      - employeeId
+      - lastWorkingDate
+      - status
+      - items
+      - netPaise
+      - version
+    MoneyOutReq:
+      type: object
+      properties:
+        paidOn:
+          type: string
+          format: date
+        reference:
+          type: string
+        version:
+          type: integer
+      required:
+      - paidOn
+      - reference
+      - version
+    Client:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        addressLine:
+          type: string
+        city:
+          type: string
+        state:
+          type: string
+        stateCode:
+          type: string
+        pinCode:
+          type: string
+        country:
+          type: string
+        gstin:
+          type: string
+        contactName:
+          type: string
+        contactMobile:
+          type: string
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - ARCHIVED
+        version:
+          type: integer
+      required:
+      - name
+      - addressLine
+      - city
+      - state
+      - stateCode
+      - pinCode
+      - country
+    Project:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum:
+          - CLIENT
+          - INTERNAL
+        clientId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        status:
+          type: string
+          enum:
+          - PLANNING
+          - ACTIVE
+          - ON_HOLD
+          - COMPLETED
+          - CANCELLED
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        siteAddress:
+          type: string
+        siteCity:
+          type: string
+        siteState:
+          type: string
+        siteStateCode:
+          type: string
+        sitePinCode:
+          type: string
+        version:
+          type: integer
+      required:
+      - kind
+      - name
+      - status
+      - startDate
+    JobRole:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        billRatePaise:
+          type: integer
+          format: int64
+          description: paise
+        costRatePaise:
+          type: integer
+          format: int64
+          description: paise
+        nightAllowancePaise:
+          type: integer
+          format: int64
+          description: paise
+        otherAllowancePaise:
+          type: integer
+          format: int64
+          description: paise
+        active:
+          type: boolean
+        version:
+          type: integer
+      required:
+      - code
+      - name
+      - billRatePaise
+      - costRatePaise
+      - nightAllowancePaise
+      - otherAllowancePaise
+    Placement:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        jobRoleId:
+          type: string
+          format: uuid
+        supervisorId:
+          type: string
+          format: uuid
+        startDate:
+          type: string
+          format: date
+        endDate:
+          type: string
+          format: date
+        endReason:
+          type: string
+        billRatePaise:
+          type: integer
+          format: int64
+          description: paise
+        costRatePaise:
+          type: integer
+          format: int64
+          description: paise
+        nightAllowancePaise:
+          type: integer
+          format: int64
+          description: paise
+        otherAllowancePaise:
+          type: integer
+          format: int64
+          description: paise
+        defaultNightShift:
+          type: boolean
+        weeklyOffDays:
+          type: array
+          items:
+            type: integer
+        version:
+          type: integer
+      required:
+      - employeeId
+      - projectId
+      - jobRoleId
+      - startDate
+    Holiday:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        name:
+          type: string
+        paid:
+          type: boolean
+        billable:
+          type: boolean
+      required:
+      - date
+      - name
+      - paid
+      - billable
+    RosterRow:
+      type: object
+      properties:
+        placementId:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        dayId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PRESENT
+          - HALF_DAY
+          - WFH
+          - LEAVE
+          - ABSENT
+          - HOLIDAY
+          - WEEKLY_OFF
+        isNightShift:
+          type: boolean
+        version:
+          type: integer
+        expected:
+          type: boolean
+      required:
+      - placementId
+      - employeeId
+      - name
+      - isNightShift
+      - version
+      - expected
+    Roster:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        locked:
+          type: boolean
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/RosterRow'
+      required:
+      - projectId
+      - date
+      - locked
+      - rows
+    MarkRow:
+      type: object
+      properties:
+        placementId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PRESENT
+          - HALF_DAY
+          - WFH
+          - LEAVE
+          - ABSENT
+          - HOLIDAY
+          - WEEKLY_OFF
+        isNightShift:
+          type: boolean
+        leaveTypeId:
+          type: string
+          format: uuid
+        baseVersion:
+          type: integer
+      required:
+      - placementId
+      - status
+      - isNightShift
+      - baseVersion
+    BatchReq:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        date:
+          type: string
+          format: date
+        source:
+          type: string
+          enum:
+          - WEB
+          - ANDROID_ONLINE
+          - ANDROID_OFFLINE
+        rows:
+          type: array
+          items:
+            $ref: '#/components/schemas/MarkRow'
+      required:
+      - projectId
+      - date
+      - source
+      - rows
+    Accepted:
+      type: object
+      properties:
+        placementId:
+          type: string
+          format: uuid
+        dayId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+      required:
+      - placementId
+      - dayId
+      - version
+    Rejected:
+      type: object
+      properties:
+        placementId:
+          type: string
+          format: uuid
+        code:
+          type: string
+        message:
+          type: string
+        current:
+          $ref: '#/components/schemas/RosterRow'
+      required:
+      - placementId
+      - code
+      - message
+    BatchResult:
+      type: object
+      properties:
+        accepted:
+          type: array
+          items:
+            $ref: '#/components/schemas/Accepted'
+        rejected:
+          type: array
+          items:
+            $ref: '#/components/schemas/Rejected'
+      required:
+      - accepted
+      - rejected
+    AttendanceDay:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        placementId:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - PRESENT
+          - HALF_DAY
+          - WFH
+          - LEAVE
+          - ABSENT
+          - HOLIDAY
+          - WEEKLY_OFF
+        isNightShift:
+          type: boolean
+        version:
+          type: integer
+        paid:
+          type: boolean
+        billed:
+          type: boolean
+      required:
+      - id
+      - employeeId
+      - placementId
+      - workDate
+      - status
+      - isNightShift
+      - version
+      - paid
+      - billed
+    CorrectReq:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - PRESENT
+          - HALF_DAY
+          - WFH
+          - LEAVE
+          - ABSENT
+          - HOLIDAY
+          - WEEKLY_OFF
+        isNightShift:
+          type: boolean
+        reason:
+          type: string
+        version:
+          type: integer
+      required:
+      - status
+      - isNightShift
+      - reason
+      - version
+    CorrectResult:
+      type: object
+      properties:
+        day:
+          $ref: '#/components/schemas/AttendanceDay'
+        payEffect:
+          type: string
+          enum:
+          - NONE
+          - NEXT_RUN
+        billEffect:
+          type: string
+          enum:
+          - NONE
+          - CREDIT_NOTE_DUE
+          - ADJUSTMENT_DUE
+      required:
+      - day
+      - payEffect
+      - billEffect
+    Change:
+      type: object
+      properties:
+        actorName:
+          type: string
+        reason:
+          type: string
+        oldValues:
+          type: object
+        newValues:
+          type: object
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - actorName
+      - reason
+      - oldValues
+      - newValues
+      - createdAt
+    ReportRow:
+      type: object
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        present:
+          type: integer
+        halfDay:
+          type: integer
+        wfh:
+          type: integer
+        leave:
+          type: integer
+        absent:
+          type: integer
+        holiday:
+          type: integer
+        weeklyOff:
+          type: integer
+        unmarked:
+          type: integer
+      required:
+      - employeeId
+      - name
+      - present
+      - halfDay
+      - wfh
+      - leave
+      - absent
+      - holiday
+      - weeklyOff
+      - unmarked
+    ExportReq:
+      type: object
+      properties:
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+        projectId:
+          type: string
+          format: uuid
+      required:
+      - month
+    FileRef:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING
+          - READY
+      required:
+      - fileId
+      - status
+    TimesheetDay:
+      type: object
+      properties:
+        workDate:
+          type: string
+          format: date
+        placementId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PRESENT
+          - HALF_DAY
+          - WFH
+          - LEAVE
+          - ABSENT
+          - HOLIDAY
+          - WEEKLY_OFF
+        note:
+          type: string
+      required:
+      - workDate
+      - status
+    Timesheet:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        weekStart:
+          type: string
+          format: date
+        days:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimesheetDay'
+        submit:
+          type: boolean
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - SUBMITTED
+          - APPROVED
+          - RETURNED
+        version:
+          type: integer
+      required:
+      - weekStart
+      - days
+      - submit
+      - version
+    PayLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        payableDays:
+          type: number
+        grossPaise:
+          type: integer
+          format: int64
+          description: paise
+        netPaise:
+          type: integer
+          format: int64
+          description: paise
+        status:
+          type: string
+          enum:
+          - PENDING
+          - PAID
+          - VOID
+        paidAt:
+          type: string
+          format: date-time
+        bankLast4:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayItem'
+        payslipFileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+      required:
+      - id
+      - employeeId
+      - name
+      - payableDays
+      - grossPaise
+      - netPaise
+      - status
+      - items
+      - version
+    PayRunReq:
+      type: object
+      properties:
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+      required:
+      - periodStart
+      - periodEnd
+    PayRun:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        periodStart:
+          type: string
+          format: date
+        periodEnd:
+          type: string
+          format: date
+        status:
+          type: string
+          enum:
+          - DRAFT
+          - LOCKED
+          - PAID
+          - VOID
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/PayLine'
+        policyVersion:
+          type: string
+        unmarkedDays:
+          type: integer
+        version:
+          type: integer
+      required:
+      - periodStart
+      - periodEnd
+      - status
+      - lines
+      - policyVersion
+      - unmarkedDays
+      - version
+    LockReq:
+      type: object
+      properties:
+        version:
+          type: integer
+        acknowledgeUnmarked:
+          type: boolean
+      required:
+      - version
+      - acknowledgeUnmarked
+    ReasonReq:
+      type: object
+      properties:
+        reason:
+          type: string
+        version:
+          type: integer
+      required:
+      - reason
+      - version
+    Adjustment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        reason:
+          type: string
+        sourceChangeId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+          - PENDING
+          - APPLIED
+          - CANCELLED
+      required:
+      - employeeId
+      - amountPaise
+      - reason
+    AdvanceReq:
+      type: object
+      properties:
+        employeeIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        givenOn:
+          type: string
+          format: date
+        clientId:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        note:
+          type: string
+      required:
+      - employeeIds
+      - amountPaise
+      - givenOn
+    Advance:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        givenPaise:
+          type: integer
+          format: int64
+          description: paise
+        repaidPaise:
+          type: integer
+          format: int64
+          description: paise
+        outstandingPaise:
+          type: integer
+          format: int64
+          description: paise
+        givenOn:
+          type: string
+          format: date
+      required:
+      - id
+      - employeeId
+      - givenPaise
+      - repaidPaise
+      - outstandingPaise
+      - givenOn
+    AdvanceAdjustReq:
+      type: object
+      properties:
+        deltaPaise:
+          type: integer
+          format: int64
+          description: paise
+        note:
+          type: string
+      required:
+      - deltaPaise
+      - note
+    RequestReq:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - LEAVE
+          - EXPENSE
+          - TIMESHEET
+          - PAY_QUERY
+          - ASK_PAYROLL_ADMIN
+          - PROFILE_CHANGE
+        leaveTypeId:
+          type: string
+          format: uuid
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        expenseDate:
+          type: string
+          format: date
+        category:
+          type: string
+        receiptFileId:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        message:
+          type: string
+        changes:
+          type: object
+      required:
+      - type
+    Message:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        authorName:
+          type: string
+        body:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - body
+    Request:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        status:
+          type: string
+          enum:
+          - WAITING
+          - APPROVED
+          - RETURNED
+          - REJECTED
+          - ANSWERED
+          - CANCELLED
+        summary:
+          type: string
+        details:
+          type: object
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/Message'
+        version:
+          type: integer
+      required:
+      - id
+      - type
+      - status
+      - summary
+      - details
+      - version
+    DecisionReq:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - RETURN
+          - REJECT
+        comment:
+          type: string
+        approvedAmountPaise:
+          type: integer
+          format: int64
+          description: paise
+        version:
+          type: integer
+      required:
+      - decision
+      - version
+    LeaveBalance:
+      type: object
+      properties:
+        leaveTypeId:
+          type: string
+          format: uuid
+        name:
+          type: string
+        balanceDays:
+          type: number
+      required:
+      - leaveTypeId
+      - name
+      - balanceDays
+    LeaveType:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        paid:
+          type: boolean
+        billable:
+          type: boolean
+        annualDays:
+          type: number
+        active:
+          type: boolean
+      required:
+      - code
+      - name
+      - paid
+      - billable
+      - annualDays
+    Recovery:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeId:
+          type: string
+          format: uuid
+        category:
+          type: string
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        effectiveDate:
+          type: string
+          format: date
+        reason:
+          type: string
+        status:
+          type: string
+          enum:
+          - APPROVED
+          - RECOVERED
+          - WAIVED
+      required:
+      - employeeId
+      - category
+      - amountPaise
+      - effectiveDate
+      - reason
+    InvoiceLine:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        name:
+          type: string
+        kind:
+          type: string
+          enum:
+          - ATTENDANCE
+          - ADJUSTMENT
+        dayFraction:
+          type: number
+        billRatePaise:
+          type: integer
+          format: int64
+          description: paise
+        allowancePaise:
+          type: integer
+          format: int64
+          description: paise
+        lineTotalPaise:
+          type: integer
+          format: int64
+          description: paise
+      required:
+      - workDate
+      - name
+      - kind
+      - dayFraction
+      - billRatePaise
+      - allowancePaise
+      - lineTotalPaise
+    InvoiceReq:
+      type: object
+      properties:
+        projectId:
+          type: string
+          format: uuid
+        month:
+          type: string
+          pattern: ^\d{4}-\d{2}$
+        kind:
+          type: string
+          enum:
+          - REGULAR
+          - SUPPLEMENTARY
+      required:
+      - projectId
+      - month
+      - kind
+    Invoice:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        invoiceNumber:
+          type: string
+        status:
+          type: string
+          enum:
+          - GENERATED
+          - PARTIALLY_PAID
+          - PAID
+          - VOID
+        isOverdue:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/InvoiceLine'
+        subtotalPaise:
+          type: integer
+          format: int64
+          description: paise
+        cgstPaise:
+          type: integer
+          format: int64
+          description: paise
+        sgstPaise:
+          type: integer
+          format: int64
+          description: paise
+        igstPaise:
+          type: integer
+          format: int64
+          description: paise
+        totalPaise:
+          type: integer
+          format: int64
+          description: paise
+        outstandingPaise:
+          type: integer
+          format: int64
+          description: paise
+        dueDate:
+          type: string
+          format: date
+        warnings:
+          type: array
+          items:
+            type: string
+        fileId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+      required:
+      - lines
+      - subtotalPaise
+      - cgstPaise
+      - sgstPaise
+      - igstPaise
+      - totalPaise
+    PaymentReq:
+      type: object
+      properties:
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        receivedOn:
+          type: string
+          format: date
+        method:
+          type: string
+          enum:
+          - BANK_TRANSFER
+          - UPI
+          - CHEQUE
+          - CASH
+          - OTHER
+        reference:
+          type: string
+      required:
+      - amountPaise
+      - receivedOn
+      - method
+    Payment:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        entryType:
+          type: string
+          enum:
+          - PAYMENT
+          - REVERSAL
+        amountPaise:
+          type: integer
+          format: int64
+          description: paise
+        receivedOn:
+          type: string
+          format: date
+        method:
+          type: string
+        reference:
+          type: string
+      required:
+      - id
+      - entryType
+      - amountPaise
+      - receivedOn
+      - method
+    ReversalReq:
+      type: object
+      properties:
+        reason:
+          type: string
+      required:
+      - reason
+    CreditNoteLine:
+      type: object
+      properties:
+        invoiceLineId:
+          type: string
+          format: uuid
+        sourceChangeId:
+          type: string
+          format: uuid
+        taxablePaise:
+          type: integer
+          format: int64
+          description: paise
+      required:
+      - invoiceLineId
+      - taxablePaise
+    CreditNoteReq:
+      type: object
+      properties:
+        reason:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: '#/components/schemas/CreditNoteLine'
+      required:
+      - reason
+      - lines
+    CreditNote:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        number:
+          type: string
+        totalPaise:
+          type: integer
+          format: int64
+          description: paise
+        fileId:
+          type: string
+          format: uuid
+      required:
+      - id
+      - number
+      - totalPaise
+    UploadReq:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - RECEIPT
+          - IMPORT
+          - LOGO
+        fileName:
+          type: string
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+      required:
+      - kind
+      - fileName
+      - contentType
+      - sizeBytes
+    Upload:
+      type: object
+      properties:
+        fileId:
+          type: string
+          format: uuid
+        uploadUrl:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - fileId
+      - uploadUrl
+      - expiresAt
+    FinalizeReq:
+      type: object
+      properties:
+        sha256:
+          type: string
+      required:
+      - sha256
+    Download:
+      type: object
+      properties:
+        url:
+          type: string
+        expiresAt:
+          type: string
+          format: date-time
+      required:
+      - url
+      - expiresAt
+    Activity:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - summary
+      - entityType
+      - entityId
+      - createdAt
+    CommentReq:
+      type: object
+      properties:
+        body:
+          type: string
+      required:
+      - body
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+        deepLink:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+      required:
+      - id
+      - type
+      - deepLink
+    PushReq:
+      type: object
+      properties:
+        token:
+          type: string
+      required:
+      - token
+    Policy:
+      type: object
+      properties:
+        versionNo:
+          type: integer
+        projectId:
+          type: string
+          format: uuid
+        effectiveFrom:
+          type: string
+          format: date
+        rules:
+          type: object
+      required:
+      - effectiveFrom
+      - rules
+    AuditEntry:
+      type: object
+      properties:
+        action:
+          type: string
+        actorId:
+          type: string
+          format: uuid
+        result:
+          type: string
+          enum:
+          - ALLOW
+          - DENY
+        createdAt:
+          type: string
+          format: date-time
+      required:
+      - action
+      - result
+      - createdAt

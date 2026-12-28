@@ -1,7 +1,7 @@
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { authConfig, getDashboardPath } from "@/lib/auth.config";
 

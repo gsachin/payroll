@@ -42,7 +42,6 @@ export default async function EditRolePage({ params }: { params: Promise<{ id: s
       </div>
 
       <div className="rounded-lg border border-slate-200 bg-white p-6 shadow-card">
-        {/* @ts-expect-error Server Component passed to Client */}
         <RoleForm initialData={initialData} />
       </div>
     </div>

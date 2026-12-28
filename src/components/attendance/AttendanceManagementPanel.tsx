@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import type { Role } from "@prisma/client";
+import type {  Role  } from "@/generated/prisma/enums";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -227,7 +227,30 @@ export function AttendanceManagementPanel({
   };
 
   useEffect(() => {
-    if (canMark) loadDailySheet();
+    if (!canMark) return;
+    let cancelled = false;
+
+    async function loadInitialSheet() {
+      const result = await getDailyAttendanceAction({ date: dailyDate });
+      if (cancelled) return;
+      setMessage(null);
+      setSelectedEmployeeIds(new Set());
+      setDraftStatuses({});
+      if (result.success) {
+        const rows = result.data ?? [];
+        setDailyRows(rows);
+        setSelectedEmployeeIds(
+          new Set(rows.filter((row) => row.status).map((row) => row.employeeId)),
+        );
+      } else {
+        setMessage(result.error);
+      }
+    }
+
+    void loadInitialSheet();
+    return () => {
+      cancelled = true;
+    };
   }, [canMark, dailyDate]);
 
   const updateRow = (
@@ -465,7 +488,7 @@ export function AttendanceManagementPanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
-              {visibleRows.map((row, index) => {
+              {visibleRows.map((row) => {
                 const effectiveStatus = Object.prototype.hasOwnProperty.call(
                   draftStatuses,
                   row.employeeId,

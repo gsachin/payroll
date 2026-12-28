@@ -31,9 +31,9 @@ export default function EmployeeDashboardPage() {
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Open tasks" value="12" />
-        <StatCard label="Pending review" value="3" />
-        <StatCard label="Team messages" value="9" />
+        <StatCard title="Open tasks" value="12" icon={null} />
+        <StatCard title="Pending review" value="3" icon={null} />
+        <StatCard title="Team messages" value="9" icon={null} />
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -42,15 +42,6 @@ export default function EmployeeDashboardPage() {
           Use this dashboard to stay on top of your assignments, notifications, and approvals.
         </p>
       </section>
-    </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
     </div>
   );
 }

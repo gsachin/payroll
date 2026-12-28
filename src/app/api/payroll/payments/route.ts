@@ -1,4 +1,4 @@
-import { AttendanceStatus, Prisma, Role } from "@prisma/client";
+import {  AttendanceStatus, Prisma, Role  } from "@/generated/prisma/client";
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";

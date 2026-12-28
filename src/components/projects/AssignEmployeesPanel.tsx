@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatCard } from "@/components/ui/StatCard";
-import Link from "next/link";
 
 type Employee = {
   id: string;
@@ -17,11 +16,20 @@ type Employee = {
   organizationName?: string | null;
 };
 
+type ProjectSummary = {
+  id: string;
+  name: string;
+  status?: string | null;
+  city?: string | null;
+  state?: string | null;
+  client?: { name: string } | null;
+};
+
 export default function AssignEmployeesPanel({
   project,
   initialEmployees,
 }: {
-  project: any;
+  project: ProjectSummary;
   initialEmployees: Employee[];
 }) {
   const [search, setSearch] = useState("");
@@ -169,7 +177,7 @@ export default function AssignEmployeesPanel({
               <Input
                 placeholder="Search employees..."
                 value={search}
-                onChange={(e: any) => setSearch(e.target.value)}
+                onChange={(event) => setSearch(event.target.value)}
                 className="h-[50]"
                 containerClassName="flex-1"
               />
@@ -332,7 +340,7 @@ export default function AssignEmployeesPanel({
                 ]}
                 name="supervisor"
                 value={selectedSupervisor ?? ""}
-                onChange={(e: any) => setSelectedSupervisor(e.target.value)}
+                onChange={(event) => setSelectedSupervisor(event.target.value)}
               />
             </div>
 

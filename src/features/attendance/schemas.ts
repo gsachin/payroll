@@ -1,4 +1,4 @@
-import type { AttendanceStatus } from "@prisma/client";
+import type {  AttendanceStatus  } from "@/generated/prisma/enums";
 import { z } from "zod";
 
 export const attendanceStatusEnum = z.enum([

@@ -48,7 +48,7 @@ export function AddClientForm() {
   }, [state.success, router]);
 
   const fieldError = useMemo(
-    () => (field: string) => state?.fieldErrors?.[field]?.[0] ?? "",
+    () => (field: keyof typeof initialValues) => state?.fieldErrors?.[field]?.[0] ?? "",
     [state],
   );
 

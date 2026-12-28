@@ -1,5 +1,5 @@
 import type { NextAuthConfig } from "next-auth";
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 
 export function getDashboardPath(role: Role | undefined) {
   switch (role) {

@@ -107,7 +107,7 @@ export function EmployeeManagementPanel({
           employee.mobileNumber,
           employee.aadhaarNumber,
           employee.panNumber,
-        ].some((value) => value.toLowerCase().includes(search.toLowerCase()));
+        ].some((value) => (value ?? "").toLowerCase().includes(search.toLowerCase()));
 
       const matchesOrg =
         !organizationFilter || employee.organizationId === organizationFilter;
@@ -141,15 +141,15 @@ export function EmployeeManagementPanel({
       password: "",
       confirmPassword: "",
       isAdmin: employee.role === "ADMIN",
-      mobileNumber: employee.mobileNumber,
-      aadhaarNumber: employee.aadhaarNumber,
-      panNumber: employee.panNumber,
-      address: employee.address,
+      mobileNumber: employee.mobileNumber ?? "",
+      aadhaarNumber: employee.aadhaarNumber ?? "",
+      panNumber: employee.panNumber ?? "",
+      address: employee.address ?? "",
       profilePhotoUrl: employee.profilePhotoUrl ?? "",
-      joiningDate: employee.joiningDate.split("T")[0],
-      employmentStatus: employee.employmentStatus,
-      labourRate: employee.labourRate.toString(),
-      labourRateType: employee.labourRateType,
+      joiningDate: (employee.joiningDate ?? "").split("T")[0],
+      employmentStatus: employee.employmentStatus ?? "ACTIVE",
+      labourRate: (employee.labourRate ?? 0).toString(),
+      labourRateType: employee.labourRateType ?? "DAILY_WAGE",
       organizationId: employee.organizationId ?? "",
     });
     setFieldErrors({});
@@ -362,13 +362,15 @@ export function EmployeeManagementPanel({
                     {employee.employmentStatus}
                   </td>
                   <td className="px-4 py-4 text-slate-700">
-                    ₹{employee.labourRate.toFixed(2)} /{" "}
+                    ₹{(employee.labourRate ?? 0).toFixed(2)} /{" "}
                     {employee.labourRateType === "DAILY_WAGE"
                       ? "Day"
                       : "Per day"}
                   </td>
                   <td className="px-4 py-4 text-slate-700">
-                    {new Date(employee.joiningDate).toLocaleDateString()}
+                    {employee.joiningDate
+                      ? new Date(employee.joiningDate).toLocaleDateString()
+                      : "-"}
                   </td>
                   <td className="px-4 py-4">
                     <div className="flex flex-wrap gap-2">

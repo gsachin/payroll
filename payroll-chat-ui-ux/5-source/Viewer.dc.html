@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Viewer app prototype</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#3D3BB0}a:hover{color:#2A2880}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;position:relative;overflow:hidden;display:flex;flex-direction:column;background:#FFFFFF;color:#1B1A2E;font-family:system-ui,sans-serif;font-size:15px">
+
+<sc-if value="{{ isLogin }}" hint-placeholder-val="{{ true }}">
+<div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:32px">
+<h1 style="margin:0;font-size:30px;color:#3D3BB0">Payroll Chat</h1>
+<div style="font-size:17px">Viewer · Vik Viewer</div>
+<label style="display:flex;flex-direction:column;gap:6px">Email<input value="demo@example.com" readonly style="height:48px;border:1px solid #8A89A3;border-radius:12px;padding:0 14px"></label>
+<label style="display:flex;flex-direction:column;gap:6px">Password<input type="password" value="{{ pw }}" onChange="{{ onPw }}" style="height:48px;border:1px solid #8A89A3;border-radius:12px;padding:0 14px"></label>
+<div style="color:#A3231C;min-height:20px">{{ loginError }}</div>
+<button onClick="{{ signIn }}" style="height:52px;border:0;border-radius:26px;background:#3D3BB0;color:#FFFFFF;font-weight:600">Sign in</button>
+<div style="color:#55546B;font-size:13px">Prototype with made-up data. Any password works.</div>
+</div>
+</sc-if>
+
+<sc-if value="{{ isApp }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:60px;box-sizing:border-box;background:#3D3BB0;color:#FFFFFF">
+<sc-if value="{{ isChat }}" hint-placeholder-val="{{ false }}"><button aria-label="Back to chats" onClick="{{ toChats }}" style="width:44px;height:44px;border:0;background:transparent;color:#FFFFFF;font-size:24px">‹</button></sc-if>
+<div style="flex:1;min-width:0"><div style="font-size:18px;font-weight:600">{{ heading }}</div><div style="font-size:12px;color:#E4E3FA">Vik Viewer · View only</div></div>
+</div>
+
+<sc-if value="{{ isChats }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;overflow-y:auto">
+<sc-for list="{{ threads }}" as="t" hint-placeholder-count="3">
+<button onClick="{{ t.open }}" style="display:flex;gap:12px;align-items:center;width:100%;min-height:76px;padding:12px 16px;border:0;border-bottom:1px solid #E6E5F0;background:#FFFFFF;text-align:left;color:#1B1A2E">
+<span style="width:48px;height:48px;flex:none;border-radius:24px;background:#DEDDF8;color:#2A2880;display:flex;align-items:center;justify-content:center;font-weight:700">{{ t.initial }}</span>
+<span style="display:flex;flex-direction:column;gap:3px"><span style="font-weight:600">{{ t.name }}</span><span style="color:#55546B;font-size:13px">{{ t.preview }}</span></span>
+</button>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isChat }}" hint-placeholder-val="{{ false }}">
+<div ref="{{ chatRef }}" style="flex:1;overflow-y:auto;background:#EEEDF6;padding:12px;display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{ msgs }}" as="m" hint-placeholder-count="3">
+<div style="{{ m.wrap }}">
+<sc-if value="{{ m.isText }}" hint-placeholder-val="{{ true }}"><div style="{{ m.bubble }}">{{ m.text }}</div></sc-if>
+<sc-if value="{{ m.isCard }}" hint-placeholder-val="{{ false }}">
+<div style="background:#FFFFFF;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+<div style="font-weight:700">{{ m.title }}</div>
+<sc-for list="{{ m.rows }}" as="r" hint-placeholder-count="3"><div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#55546B">{{ r.k }}</span><span style="text-align:right;font-weight:600">{{ r.v }}</span></div></sc-for>
+<sc-if value="{{ m.note }}" hint-placeholder-val="{{ false }}"><div style="font-size:13px;color:#55546B">{{ m.note }}</div></sc-if>
+<sc-if value="{{ m.hasMask }}" hint-placeholder-val="{{ false }}"><button onClick="{{ m.toggle }}" style="height:44px;border:1px solid #3D3BB0;border-radius:22px;background:#FFFFFF;color:#3D3BB0;font-weight:600">{{ m.toggleLabel }}</button></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ m.isFile }}" hint-placeholder-val="{{ false }}">
+<div style="background:#FFFFFF;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:center"><span style="width:44px;height:44px;border-radius:10px;background:#3D3BB0;color:#FFFFFF;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">{{ m.ext }}</span><span style="display:flex;flex-direction:column"><span style="font-weight:600">{{ m.name }}</span><span style="font-size:13px;color:#55546B">{{ m.meta }}</span></span></div>
+</sc-if>
+<sc-if value="{{ m.isAction }}" hint-placeholder-val="{{ false }}"><button onClick="{{ m.act }}" style="width:100%;min-height:48px;border:1px solid #3D3BB0;border-radius:14px;background:#FFFFFF;color:#3D3BB0;font-weight:600">{{ m.label }}</button></sc-if>
+<sc-if value="{{ m.isReview }}" hint-placeholder-val="{{ false }}">
+<div style="background:#FFFFFF;border:2px solid #3D3BB0;border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:6px">
+<div style="font-weight:700">{{ m.title }}</div>
+<sc-for list="{{ m.rows }}" as="r" hint-placeholder-count="3"><div style="display:flex;justify-content:space-between;gap:12px"><span style="color:#55546B">{{ r.k }}</span><span style="text-align:right;font-weight:600">{{ r.v }}</span></div></sc-for>
+<sc-if value="{{ m.warn }}" hint-placeholder-val="{{ false }}"><div style="background:#FFF1D6;color:#6B4200;border-radius:8px;padding:8px 10px;font-size:13px">{{ m.warn }}</div></sc-if>
+<sc-if value="{{ m.canAct }}" hint-placeholder-val="{{ true }}"><button onClick="{{ m.confirm }}" style="min-height:48px;border:0;border-radius:24px;background:#3D3BB0;color:#FFFFFF;font-weight:600">{{ m.confirmLabel }}</button><button onClick="{{ m.cancel }}" style="min-height:44px;border:0;background:transparent;color:#3D3BB0;font-weight:600">Cancel</button></sc-if>
+<sc-if value="{{ m.status }}" hint-placeholder-val="{{ false }}"><div role="status" style="font-weight:600;color:#3A3950">{{ m.status }}</div></sc-if>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+<div style="display:flex;flex-wrap:wrap;gap:8px;padding:8px 12px;background:#EEEDF6">
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="3"><button onClick="{{ c.pick }}" style="flex:none;min-height:44px;padding:0 16px;border:1px solid #3D3BB0;border-radius:22px;background:#FFFFFF;color:#3D3BB0;font-weight:600">{{ c.label }}</button></sc-for>
+</div>
+<div style="display:flex;gap:8px;padding:8px 10px;background:#FFFFFF;border-top:1px solid #E6E5F0">
+<button aria-label="Open tools" onClick="{{ openTools }}" style="width:44px;height:44px;flex:none;border:0;border-radius:22px;background:#DEDDF8;color:#2A2880;font-size:24px">+</button>
+<input aria-label="Message" placeholder="Type a task, e.g. payroll" value="{{ input }}" onChange="{{ onInput }}" onKeyDown="{{ onKey }}" style="flex:1;min-width:0;height:44px;box-sizing:border-box;border:1px solid #8A89A3;border-radius:22px;padding:0 14px">
+<button aria-label="Send" onClick="{{ send }}" style="width:44px;height:44px;flex:none;border:0;border-radius:22px;background:#3D3BB0;color:#FFFFFF;font-size:18px">➤</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isActivity }}" hint-placeholder-val="{{ false }}">
+<div style="display:flex;gap:8px;padding:10px 12px"><sc-for list="{{ filters }}" as="f" hint-placeholder-count="3"><button onClick="{{ f.pick }}" aria-pressed="{{ f.on }}" style="{{ f.style }}">{{ f.label }}</button></sc-for></div>
+<div style="flex:1;overflow-y:auto;padding:0 12px 12px;display:flex;flex-direction:column;gap:8px">
+<sc-for list="{{ feed }}" as="a" hint-placeholder-count="2">
+<div style="border:1px solid #D6D5E6;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:6px">
+<div style="font-weight:600">{{ a.text }}</div><div style="font-size:13px;color:#55546B">{{ a.state }}</div>
+<sc-for list="{{ a.comments }}" as="c" hint-placeholder-count="0"><div style="background:#EEEDF6;border-radius:10px;padding:8px 10px">{{ c.text }}</div></sc-for>
+<button onClick="{{ a.toggle }}" style="align-self:flex-start;min-height:44px;border:0;background:transparent;color:#3D3BB0;font-weight:600;padding:0">Comment</button>
+<sc-if value="{{ a.open }}" hint-placeholder-val="{{ false }}"><div style="display:flex;gap:8px"><input aria-label="Comment" value="{{ comment }}" onChange="{{ onComment }}" style="flex:1;min-width:0;height:44px;border:1px solid #8A89A3;border-radius:10px;padding:0 10px"><button onClick="{{ a.post }}" style="min-height:44px;border:0;border-radius:10px;background:#3D3BB0;color:#FFFFFF;padding:0 14px">Post</button></div></sc-if>
+</div>
+</sc-for>
+<sc-if value="{{ feedEmpty }}" hint-placeholder-val="{{ false }}"><div style="text-align:center;color:#55546B;padding:40px">Nothing here yet.</div></sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{ isTools }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;overflow-y:auto;padding:4px 12px 12px">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<h2 style="font-size:13px;margin:14px 4px 8px;color:#55546B">{{ g.name }}</h2>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
+<sc-for list="{{ g.items }}" as="x" hint-placeholder-count="4"><button onClick="{{ x.run }}" style="min-height:64px;border:1px solid #D6D5E6;border-radius:14px;background:#FFFFFF;color:#1B1A2E;text-align:left;padding:8px 12px;font-weight:600">{{ x.name }}<span style="display:block;font-size:11px;color:#3D3BB0">{{ x.tag }}</span></button></sc-for>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isMe }}" hint-placeholder-val="{{ false }}">
+<div style="flex:1;padding:24px;display:flex;flex-direction:column;gap:12px">
+<div style="font-size:20px;font-weight:700">Vik Viewer</div><div style="color:#55546B">View only · Sample Organisation</div>
+<button onClick="{{ signOut }}" style="min-height:48px;border:1px solid #3D3BB0;border-radius:24px;background:#FFFFFF;color:#3D3BB0;font-weight:600">Sign out</button>
+</div>
+</sc-if>
+
+<nav style="display:flex;border-top:1px solid #D6D5E6;background:#FFFFFF">
+<sc-for list="{{ tabs }}" as="b" hint-placeholder-count="4"><button onClick="{{ b.go }}" style="{{ b.style }}">{{ b.label }}</button></sc-for>
+</nav>
+</sc-if>
+
+<sc-if value="{{ sheetOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position:absolute;left:0;top:0;right:0;bottom:0;background:rgba(20,18,50,0.5);display:flex;flex-direction:column;justify-content:flex-end">
+<div style="background:#FFFFFF;border-radius:22px 22px 0 0;max-height:740px;display:flex;flex-direction:column">
+<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px 6px 18px"><div style="font-weight:700;font-size:17px">{{ sheetTitle }}</div><button aria-label="Close" onClick="{{ closeSheet }}" style="width:44px;height:44px;border:0;background:transparent;font-size:24px;color:#1B1A2E">×</button></div>
+<div style="overflow-y:auto;padding:0 18px 14px;display:flex;flex-direction:column;gap:12px">
+<sc-if value="{{ isToolSheet }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div style="font-size:13px;color:#55546B">{{ g.name }}</div>
+<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px"><sc-for list="{{ g.items }}" as="x" hint-placeholder-count="4"><button onClick="{{ x.run }}" style="min-height:52px;border:1px solid #D6D5E6;border-radius:12px;background:#FFFFFF;color:#1B1A2E;text-align:left;padding:6px 10px">{{ x.name }}<span style="display:block;font-size:11px;color:#3D3BB0">{{ x.tag }}</span></button></sc-for></div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ isForm }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ fields }}" as="f" hint-placeholder-count="3">
+<div style="display:flex;flex-direction:column;gap:6px">
+<span style="font-size:13px;color:#55546B">{{ f.label }}</span>
+<sc-if value="{{ f.isText }}" hint-placeholder-val="{{ true }}"><input aria-label="{{ f.label }}" value="{{ f.value }}" onChange="{{ f.change }}" style="height:46px;box-sizing:border-box;border:1px solid #8A89A3;border-radius:10px;padding:0 12px"></sc-if>
+<sc-if value="{{ f.isChoice }}" hint-placeholder-val="{{ false }}"><div style="display:flex;flex-wrap:wrap;gap:6px"><sc-for list="{{ f.options }}" as="o" hint-placeholder-count="3"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div></sc-if>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ isMark }}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{ people }}" as="p" hint-placeholder-count="5">
+<div style="display:flex;flex-direction:column;gap:6px;border-bottom:1px solid #E6E5F0;padding-bottom:10px">
+<span style="font-weight:600">{{ p.name }}</span>
+<div style="display:flex;gap:6px"><sc-for list="{{ p.options }}" as="o" hint-placeholder-count="5"><button onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="{{ o.style }}">{{ o.label }}</button></sc-for></div>
+</div>
+</sc-for>
+</sc-if>
+<sc-if value="{{ isPin }}" hint-placeholder-val="{{ false }}">
+<div>Enter your 4-digit security PIN to continue. Any 4 digits work in this prototype.</div>
+<input aria-label="PIN" type="password" inputmode="numeric" value="{{ pin }}" onChange="{{ onPin }}" style="height:52px;box-sizing:border-box;border:1px solid #8A89A3;border-radius:12px;padding:0 14px;font-size:22px;letter-spacing:8px">
+</sc-if>
+<div style="color:#A3231C">{{ sheetError }}</div>
+<sc-if value="{{ hasSubmit }}" hint-placeholder-val="{{ false }}"><button onClick="{{ submitSheet }}" style="min-height:50px;flex:none;border:0;border-radius:25px;background:#3D3BB0;color:#FFFFFF;font-weight:600">{{ submitLabel }}</button></sc-if>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"simulateFailure":{"editor":"boolean","default":false},"$preview":{"width":390,"height":844}}'>
+const USER = {"flows": [{"id": "home", "name": "Business overview", "group": "Overview", "kw": ["overview", "dashboard", "today"], "ref": "F02", "new": false, "steps": [{"t": "card", "title": "Today · 25 Dec", "rows": [{"k": "People", "v": "128", "m": false}, {"k": "Marked today", "v": "96 of 128", "m": false}, {"k": "Active projects", "v": "9", "m": false}], "note": ""}, {"t": "done", "text": "You have view-only access.", "log": ""}]}, {"id": "find", "name": "Find a person", "group": "People", "kw": ["find", "search", "profile", "employee list"], "ref": "F04, F07", "new": false, "steps": [{"t": "ask", "text": "Who are you looking for? Pick one, or filter first.", "key": "who", "options": ["Asha Demo", "Ravi Sample", "Meena Test"]}, {"t": "card", "title": "[who] · AUTO-2026-007", "rows": [{"k": "Job role", "v": "Security guard", "m": false}, {"k": "Project", "v": "Tower A", "m": false}, {"k": "Mobile", "v": "+91 90000 00000", "m": false}, {"k": "Bank account", "v": "XXXXXX 0000", "m": false}, {"k": "ID number", "v": "XXXX XXXX 0000", "m": false}, {"k": "Status", "v": "Active", "m": false}], "note": "Bank and ID numbers stay masked in chat."}, {"t": "ask", "text": "What next?", "key": "next", "options": ["Show pay", "Show attendance"]}, {"t": "card", "title": "[who] · [next]", "rows": [{"k": "Period", "v": "December 2026", "m": false}, {"k": "Days marked", "v": "18", "m": false}, {"k": "Pay so far", "v": "₹14,400", "m": true}], "note": ""}, {"t": "done", "text": "Closed [who]'s profile.", "log": ""}]}, {"id": "rep", "name": "Attendance report", "group": "Time", "kw": ["report", "attendance report"], "ref": "F14", "new": false, "steps": [{"t": "ask", "text": "Which month?", "key": "month", "options": ["December 2026", "November 2026", "October 2026"]}, {"t": "card", "title": "Attendance · [month]", "rows": [{"k": "Present", "v": "92", "m": false}, {"k": "Half day", "v": "6", "m": false}, {"k": "Work from home", "v": "4", "m": false}, {"k": "Leave", "v": "5", "m": false}, {"k": "Absent", "v": "3", "m": false}], "note": ""}, {"t": "file", "name": "Attendance [month].csv", "meta": "5 people · 4 KB"}, {"t": "done", "text": "The file is in this chat. Tap it to share or download.", "log": ""}]}, {"id": "payv", "name": "Payroll summary", "group": "Pay", "kw": ["payroll", "summary", "salaries"], "ref": "F15", "new": false, "steps": [{"t": "ask", "text": "Which month?", "key": "month", "options": ["November 2026", "October 2026", "September 2026"]}, {"t": "ask", "text": "Which project?", "key": "project", "options": ["All projects", "Tower A", "Warehouse", "Mall"]}, {"t": "card", "title": "Payroll · [month] · [project]", "rows": [{"k": "Employees", "v": "5", "m": false}, {"k": "Gross", "v": "₹48,200", "m": true}, {"k": "Paid", "v": "3 people", "m": false}, {"k": "Pending", "v": "2 people", "m": false}], "note": "Amounts are hidden until you tap Show."}, {"t": "card", "title": "Asha Demo · Tower A", "rows": [{"k": "Present", "v": "10 × ₹800", "m": true}, {"k": "Half day", "v": "2 × ₹400", "m": true}, {"k": "Net", "v": "₹8,800", "m": true}, {"k": "Status", "v": "Pending", "m": false}], "note": ""}, {"t": "file", "name": "Payroll [month].csv", "meta": "5 rows · 2 KB"}, {"t": "done", "text": "That is the full summary.", "log": ""}]}, {"id": "invl", "name": "Invoices", "group": "Billing", "kw": ["invoices", "invoice list"], "ref": "F21", "new": false, "steps": [{"t": "ask", "text": "Show which invoices?", "key": "f", "options": ["All", "This month", "Acme", "Bluebird"]}, {"t": "card", "title": "INV-2026-00012 · Acme", "rows": [{"k": "Month", "v": "November 2026", "m": false}, {"k": "Total", "v": "₹14,160", "m": true}, {"k": "Status", "v": "Generated", "m": false}], "note": ""}, {"t": "card", "title": "INV-2026-00011 · Bluebird", "rows": [{"k": "Month", "v": "October 2026", "m": false}, {"k": "Total", "v": "₹22,420", "m": true}, {"k": "Status", "v": "Generated", "m": false}], "note": ""}, {"t": "done", "text": "2 invoices for: [f].", "log": ""}]}, {"id": "proj", "name": "Clients and projects", "group": "Work", "kw": ["client", "project"], "ref": "F10, F11", "new": false, "steps": [{"t": "ask", "text": "Which client?", "key": "c", "options": ["Acme", "Bluebird"]}, {"t": "card", "title": "[c]", "rows": [{"k": "Active projects", "v": "2", "m": false}, {"k": "People deployed", "v": "14", "m": false}, {"k": "Outstanding", "v": "₹28,320", "m": true}], "note": ""}, {"t": "done", "text": "That is the [c] summary.", "log": ""}]}, {"id": "out", "name": "Sign out", "group": "Account", "kw": ["sign out", "logout"], "ref": "F01", "new": false, "steps": [{"t": "done", "text": "You are signed out on this phone.", "log": ""}]}], "deny": [["mark", "approve", "pay ", "add", "create", "delete", "exit", "assign", "advance"], "You have view-only access, so nothing can be changed. Here is what you can open."], "threads": [["Payroll Assistant", "Type what you want to see", "home"], ["Reports", "Attendance and payroll", "rep"]], "activity": [["Payroll November opened", "Done"]]};
+const STAFF = ['Asha Demo','Ravi Sample','Meena Test','Arjun Example','Lina Mock'];
+const STATUS = [['Present','P'],['Half day','Half'],['Work from home','WFH'],['Leave','Leave'],['Absent','Abs']];
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.seq = 0;
+    this.state = { screen:'login', pw:'demo', loginError:'', msgs:[], flowId:null, step:0, vars:{}, waiting:null, sheet:null, form:{}, marks:{}, pin:'', sheetError:'', input:'', filter:'All', comment:'', openItem:null,
+      activity: USER.activity.map((a, i) => ({ id:'s'+i, text:a[0], state:a[1], comments:[] })) };
+    this.chatRef = (el) => { this.chatEl = el; };
+  }
+  componentDidUpdate(_, prev) {
+    const el = this.chatEl;
+    if (el && (!prev || prev.msgs !== this.state.msgs || prev.screen !== this.state.screen)) el.scrollTop = el.scrollHeight;
+  }
+  flow(id) { return USER.flows.find((f) => f.id === id); }
+  fill(s, v) { return String(s).replace(/\[(\w+)\]/g, (m, k) => (v[k] !== undefined ? v[k] : m)); }
+  msg(kind, extra) { this.seq += 1; return Object.assign({ id:this.seq, kind }, extra); }
+  run(id) {
+    const f = this.flow(id);
+    this.setState((s) => {
+      const msgs = s.msgs.slice();
+      if (s.flowId) msgs.push(this.msg('bot', { text:'Stopped the earlier task. Nothing from it was saved.' }));
+      if (!f) { msgs.push(this.msg('bot', { text:'Hello. Tap + to see your tools, or type a task.' })); return { msgs, screen:'chat', flowId:null, waiting:null, sheet:null }; }
+      msgs.push(this.msg('me', { text:f.name }));
+      return this.advance(f, 0, {}, msgs);
+    });
+  }
+  advance(f, i, vars, msgs) {
+    const steps = f.steps;
+    while (i < steps.length) {
+      const t = steps[i];
+      if (t.t === 'say') msgs.push(this.msg('bot', { text:this.fill(t.text, vars) }));
+      else if (t.t === 'card') msgs.push(this.msg('card', { title:this.fill(t.title, vars), note:t.note, rows:t.rows.map((r) => ({ k:this.fill(r.k, vars), v:this.fill(r.v, vars), m:r.m })), shown:false }));
+      else if (t.t === 'file') msgs.push(this.msg('file', { name:this.fill(t.name, vars), meta:this.fill(t.meta, vars) }));
+      else if (t.t === 'done') {
+        msgs.push(this.msg('bot', { text:'✓ ' + this.fill(t.text, vars) }));
+        const out = { msgs, flowId:null, waiting:null, screen:'chat', sheet:null, vars };
+        if (t.log) { const text = this.fill(t.log, vars); const st = /Waiting|Question|change request/i.test(text) ? 'Waiting' : 'Done'; this.seq += 1; out.activity = [{ id:'n'+this.seq, text, state:st, comments:[] }].concat(this.state.activity); }
+        if (f.id === 'out') { out.screen = 'login'; out.msgs = []; }
+        return out;
+      } else {
+        let m;
+        if (t.t === 'ask') m = this.msg('bot', { text:this.fill(t.text, vars) });
+        else if (t.t === 'form') m = this.msg('action', { label:'Fill in: ' + this.fill(t.title, vars) });
+        else if (t.t === 'mark') m = this.msg('action', { label:'Open attendance list' });
+        else m = this.msg('review', { title:this.fill(t.title, vars), rows:t.rows.map((r) => ({ k:r.k, v:this.fill(r.v, vars) })), warn:t.warn, confirmLabel:this.fill(t.confirm, vars), pin:t.pin, state:'open' });
+        msgs.push(m);
+        return { msgs, flowId:f.id, step:i, vars, waiting:{ type:t.t, msgId:m.id }, screen:'chat', sheet:null };
+      }
+      i += 1;
+    }
+    return { msgs, flowId:null, waiting:null, screen:'chat', sheet:null };
+  }
+  next(userText, extraVars) {
+    this.setState((s) => {
+      const f = this.flow(s.flowId); if (!f) return {};
+      const msgs = s.msgs.slice(); if (userText) msgs.push(this.msg('me', { text:userText }));
+      return this.advance(f, s.step + 1, Object.assign({}, s.vars, extraVars), msgs);
+    });
+  }
+  choose(option) {
+    const s = this.state; const t = this.flow(s.flowId).steps[s.step];
+    const parts = option.split('>');
+    if (parts[1]) { this.setState({ flowId:null, waiting:null }, () => this.run(parts[1])); return; }
+    this.next(parts[0], { [t.key]: parts[0] });
+  }
+  cancel() {
+    this.setState((s) => ({ flowId:null, waiting:null, sheet:null, msgs:s.msgs.concat([this.msg('me', { text:'Cancel' }), this.msg('bot', { text:'Cancelled. Nothing was saved.' })]) }));
+  }
+  openStep() {
+    const s = this.state; const t = this.flow(s.flowId).steps[s.step];
+    if (t.t === 'form') { const form = {}; t.fields.forEach((x) => { form[x.k] = x.value; }); this.setState({ sheet:'form', form, sheetError:'' }); }
+    else { const marks = {}; STAFF.forEach((n) => { marks[n] = 'Present'; }); this.setState({ sheet:'mark', marks, sheetError:'' }); }
+  }
+  commit(msgId) {
+    const set = (state) => this.setState((s) => ({ msgs:s.msgs.map((m) => (m.id === msgId ? Object.assign({}, m, { state }) : m)) }));
+    set('sending');
+    const flowId = this.state.flowId;
+    setTimeout(() => {
+      if (this.state.flowId !== flowId || !this.state.waiting || this.state.waiting.msgId !== msgId) return;
+      if (this.props.simulateFailure) { set('failed'); return; }
+      set('ok'); this.next(null, {});
+    }, 1100);
+  }
+  submitSheet() {
+    const s = this.state; const t = this.flow(s.flowId).steps[s.step];
+    if (s.sheet === 'form') {
+      const missing = t.fields.find((x) => !String(s.form[x.k] || '').trim());
+      if (missing) { this.setState({ sheetError:'Please fill in: ' + missing.label }); return; }
+      this.next('Sent: ' + t.fields.slice(0, 3).map((x) => s.form[x.k]).join(' · '), s.form);
+    } else if (s.sheet === 'mark') {
+      const ex = STAFF.filter((n) => s.marks[n] !== 'Present').map((n) => n.split(' ')[0] + ': ' + s.marks[n]);
+      const text = ex.length ? ex.join(', ') : 'None';
+      this.next('Checked 5 people. Exceptions: ' + text, { exceptions:text });
+    } else if (s.sheet === 'pin') {
+      if (!/^\d{4}$/.test(s.pin)) { this.setState({ sheetError:'The PIN needs 4 digits.' }); return; }
+      this.setState({ sheet:null, pin:'' }); this.commit(s.waiting.msgId);
+    }
+  }
+  send() {
+    const text = this.state.input.trim(); if (!text) return;
+    const low = text.toLowerCase();
+    this.setState({ input:'' });
+    if (low === 'cancel') { this.cancel(); return; }
+    const w = this.state.waiting;
+    if (w && w.type === 'ask') {
+      const t = this.flow(this.state.flowId).steps[this.state.step];
+      const hit = t.options.find((o) => o.split('>')[0].toLowerCase().indexOf(low) === 0);
+      if (hit) { this.choose(hit); return; }
+    }
+    const has = (k) => new RegExp('(^|\\W)' + k.trim() + 's?($|\\W)').test(low);
+    let best = null; let len = 0;
+    USER.flows.forEach((f) => f.kw.concat([f.name.toLowerCase()]).forEach((k) => { if (has(k) && k.length > len) { best = f; len = k.length; } }));
+    const denied = USER.deny.length && USER.deny[0].some(has);
+    if (denied || !best) {
+      this.setState((s) => ({ msgs:s.msgs.concat([this.msg('me', { text }), this.msg('bot', { text: denied ? USER.deny[1] : "I didn't catch that. Tap + to see everything you can do." })]) }));
+      return;
+    }
+    this.run(best.id);
+  }
+  chip(label, pick) { return { label, pick }; }
+  choiceStyle(on) { return 'min-height:44px;padding:0 12px;border-radius:22px;border:' + (on ? '2px solid #3D3BB0;background:#DEDDF8;font-weight:700' : '1px solid #8A89A3;background:#FFFFFF') + ';color:#1B1A2E'; }
+  view(m) {
+    const s = this.state; const w = s.waiting; const live = w && w.msgId === m.id;
+    const mine = m.kind === 'me';
+    const out = { wrap: mine ? 'align-self:flex-end;max-width:82%' : (m.kind === 'bot' ? 'align-self:flex-start;max-width:86%' : 'align-self:stretch'),
+      isText: m.kind === 'bot' || mine, text:m.text,
+      bubble: 'padding:9px 13px;border-radius:14px;line-height:1.4;background:' + (mine ? '#D5D3F6' : '#FFFFFF'),
+      isCard:m.kind === 'card', isFile:m.kind === 'file', isAction:m.kind === 'action' && !!live, isReview:m.kind === 'review' };
+    if (m.kind === 'card') {
+      out.title = m.title; out.note = m.note; out.hasMask = m.rows.some((r) => r.m);
+      out.rows = m.rows.map((r) => ({ k:r.k, v: r.m && !m.shown ? '₹ ••••' : r.v }));
+      out.toggleLabel = m.shown ? 'Hide amounts' : 'Show amounts';
+      out.toggle = () => this.setState((st) => ({ msgs:st.msgs.map((x) => (x.id === m.id ? Object.assign({}, x, { shown:!x.shown }) : x)) }));
+    }
+    if (m.kind === 'file') { out.name = m.name; out.meta = m.meta; out.ext = m.name.split('.').pop().toUpperCase(); }
+    if (m.kind === 'action') { out.label = m.label; out.act = () => this.openStep(); }
+    if (m.kind === 'review') {
+      out.title = m.title; out.rows = m.rows; out.warn = m.warn;
+      out.canAct = !!live && (m.state === 'open' || m.state === 'failed');
+      out.confirmLabel = m.state === 'failed' ? 'Retry' : m.confirmLabel;
+      out.status = m.state === 'sending' ? 'Waiting for the server…' : m.state === 'ok' ? '✓ Confirmed by server' : m.state === 'failed' ? '⚠ Not saved. Nothing changed.' : (live ? '' : 'Cancelled');
+      out.confirm = () => { if (m.pin) this.setState({ sheet:'pin', pin:'', sheetError:'' }); else this.commit(m.id); };
+      out.cancel = () => this.cancel();
+    }
+    return out;
+  }
+  renderVals() {
+    const s = this.state;
+    const names = [];
+    USER.flows.forEach((f) => { if (names.indexOf(f.group) < 0) names.push(f.group); });
+    const groups = names.map((g) => ({ name:g, items:USER.flows.filter((f) => f.group === g).map((f) => ({ name:f.name, tag:f.new ? 'New' : '', run:() => this.run(f.id) })) }));
+    const t = s.flowId && this.flow(s.flowId) ? this.flow(s.flowId).steps[s.step] : null;
+    let chips = [];
+    if (s.waiting && s.waiting.type === 'ask' && t) chips = t.options.map((o) => this.chip(o.split('>')[0], () => this.choose(o))).concat([this.chip('Cancel', () => this.cancel())]);
+    else if (s.waiting) chips = [this.chip('Cancel', () => this.cancel())];
+    else chips = USER.flows.slice(0, 5).map((f) => this.chip(f.name, () => this.run(f.id)));
+    const fields = s.sheet === 'form' && t ? t.fields.map((x) => ({ label:x.label, isText:!x.options.length, isChoice:x.options.length > 0, value:s.form[x.k] || '',
+      change:(e) => { const v = e.target.value; this.setState((st) => ({ form:Object.assign({}, st.form, { [x.k]:v }), sheetError:'' })); },
+      options:x.options.map((o) => ({ label:o, on:s.form[x.k] === o, style:this.choiceStyle(s.form[x.k] === o), pick:() => this.setState((st) => ({ form:Object.assign({}, st.form, { [x.k]:o }) })) })) })) : [];
+    const people = s.sheet === 'mark' ? STAFF.map((n) => ({ name:n, options:STATUS.map((st) => ({ label:st[1], on:s.marks[n] === st[0], style:'flex:1;' + this.choiceStyle(s.marks[n] === st[0]), pick:() => this.setState((q) => ({ marks:Object.assign({}, q.marks, { [n]:st[0] }) })) })) })) : [];
+    const tabNames = [['chats','Chats'],['activity','Activity'],['tools','Tools'],['me','Me']];
+    const current = s.screen === 'chat' ? 'chats' : s.screen;
+    const feed = s.activity.filter((a) => s.filter === 'All' || a.state === s.filter).map((a) => ({ text:a.text, state:a.state === 'Done' ? '✓ Done' : '◷ Waiting', comments:a.comments.map((c) => ({ text:c })), open:s.openItem === a.id,
+      toggle:() => this.setState({ openItem:s.openItem === a.id ? null : a.id, comment:'' }),
+      post:() => { const c = this.state.comment.trim(); if (!c) return; this.setState((q) => ({ comment:'', openItem:null, activity:q.activity.map((x) => (x.id === a.id ? Object.assign({}, x, { comments:x.comments.concat([c]) }) : x)) })); } }));
+    return {
+      isLogin:s.screen === 'login', isApp:s.screen !== 'login', isChat:s.screen === 'chat', isChats:s.screen === 'chats', isActivity:s.screen === 'activity', isTools:s.screen === 'tools', isMe:s.screen === 'me',
+      pw:s.pw, loginError:s.loginError, onPw:(e) => this.setState({ pw:e.target.value, loginError:'' }),
+      signIn:() => this.setState(this.state.pw ? { screen:'chats' } : { loginError:'Enter your password.' }),
+      signOut:() => this.setState({ screen:'login', msgs:[], flowId:null, waiting:null }),
+      heading: s.screen === 'chat' ? 'Payroll Assistant' : ({ chats:'Chats', activity:'Activity', tools:'Tools', me:'Me' }[s.screen] || ''),
+      toChats:() => this.setState({ screen:'chats' }),
+      threads:USER.threads.map((x) => ({ name:x[0], preview:x[1], initial:x[0][0], open:() => (x[2] ? this.run(x[2]) : this.setState((q) => ({ screen:'chat', msgs:q.msgs.length ? q.msgs : [this.msg('bot', { text:'Hello. Tap + to see your tools, or type a task.' })] }))) })),
+      chatRef:this.chatRef, msgs:s.msgs.map((m) => this.view(m)), chips,
+      input:s.input, onInput:(e) => this.setState({ input:e.target.value }), onKey:(e) => { if (e.key === 'Enter') this.send(); }, send:() => this.send(),
+      openTools:() => this.setState({ sheet:'tools', sheetError:'' }),
+      filters:['All','Waiting','Done'].map((l) => ({ label:l, on:s.filter === l, style:this.choiceStyle(s.filter === l), pick:() => this.setState({ filter:l }) })),
+      feed, feedEmpty:feed.length === 0, comment:s.comment, onComment:(e) => this.setState({ comment:e.target.value }),
+      groups,
+      tabs:tabNames.map((x) => ({ label:x[1], go:() => this.setState({ screen:x[0] }), style:'flex:1;min-height:58px;border:0;background:#FFFFFF;border-top:3px solid ' + (current === x[0] ? '#3D3BB0;color:#2A2880;font-weight:700' : 'transparent;color:#55546B') })),
+      sheetOpen:!!s.sheet, isToolSheet:s.sheet === 'tools', isForm:s.sheet === 'form', isMark:s.sheet === 'mark', isPin:s.sheet === 'pin',
+      sheetTitle: s.sheet === 'tools' ? 'Tools' : s.sheet === 'form' && t ? this.fill(t.title, s.vars) : s.sheet === 'mark' ? 'Mark attendance' : 'Confirm it is you',
+      closeSheet:() => this.setState({ sheet:null, sheetError:'' }),
+      fields, people, pin:s.pin, onPin:(e) => this.setState({ pin:e.target.value, sheetError:'' }), sheetError:s.sheetError,
+      hasSubmit:s.sheet === 'form' || s.sheet === 'mark' || s.sheet === 'pin',
+      submitLabel: s.sheet === 'form' && t ? t.button : s.sheet === 'mark' ? 'Review changes' : 'Confirm',
+      submitSheet:() => this.submitSheet()
+    };
+  }
+}
+</script>
+</body>
+</html>

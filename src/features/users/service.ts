@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import {
   CreateUserInput,
@@ -97,7 +97,7 @@ function parseEmploymentStatus(value?: string | null) {
   if (normalized === undefined) return undefined;
   if (normalized === null) return null;
   if (normalized === "ACTIVE" || normalized === "INACTIVE") {
-    return normalized as typeof import("@prisma/client").EmploymentStatus;
+    return normalized as "ACTIVE" | "INACTIVE";
   }
   throw new Error(`Invalid employment status: ${value}`);
 }
@@ -107,7 +107,7 @@ function parseLabourRateType(value?: string | null) {
   if (normalized === undefined) return undefined;
   if (normalized === null) return null;
   if (normalized === "DAILY_WAGE" || normalized === "PER_DAY_RATE") {
-    return normalized as typeof import("@prisma/client").LabourRateType;
+    return normalized as "DAILY_WAGE" | "PER_DAY_RATE";
   }
   throw new Error(`Invalid labour rate type: ${value}`);
 }
@@ -155,10 +155,10 @@ function toUserListItem(user: {
   emergencyContactNumber?: string | null;
   emergencyContactName?: string | null;
   emergencyContactRelation?: string | null;
-  employmentStatus?: import("@prisma/client").EmploymentStatus | null;
+  employmentStatus?: "ACTIVE" | "INACTIVE" | null;
   joiningDate?: Date | null;
   labourRate?: number | null;
-  labourRateType?: import("@prisma/client").LabourRateType | null;
+  labourRateType?: "DAILY_WAGE" | "PER_DAY_RATE" | null;
   panNumber?: string | null;
   profilePhotoUrl?: string | null;
   organization?: { id: string; name: string } | null;
@@ -299,6 +299,9 @@ export async function createUser(input: CreateUserInput) {
     }
   }
 
+  if (!input.password) {
+    throw new Error("Password is required.");
+  }
   const hashedPassword = await bcrypt.hash(input.password, 12);
 
   const data: {
@@ -345,10 +348,10 @@ export async function createUser(input: CreateUserInput) {
     emergencyContactNumber?: string | null;
     emergencyContactName?: string | null;
     emergencyContactRelation?: string | null;
-    employmentStatus?: typeof import("@prisma/client").EmploymentStatus | null;
+    employmentStatus?: "ACTIVE" | "INACTIVE" | null;
     joiningDate?: Date | null;
     labourRate?: number | null;
-    labourRateType?: typeof import("@prisma/client").LabourRateType | null;
+    labourRateType?: "DAILY_WAGE" | "PER_DAY_RATE" | null;
     panNumber?: string | null;
     profilePhotoUrl?: string | null;
   } = {
@@ -504,10 +507,10 @@ export async function updateUser(input: UpdateUserInput) {
     emergencyContactNumber?: string | null;
     emergencyContactName?: string | null;
     emergencyContactRelation?: string | null;
-    employmentStatus?: typeof import("@prisma/client").EmploymentStatus | null;
+    employmentStatus?: "ACTIVE" | "INACTIVE" | null;
     joiningDate?: Date | null;
     labourRate?: number | null;
-    labourRateType?: typeof import("@prisma/client").LabourRateType | null;
+    labourRateType?: "DAILY_WAGE" | "PER_DAY_RATE" | null;
     panNumber?: string | null;
     profilePhotoUrl?: string | null;
   } = {

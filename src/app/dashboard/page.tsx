@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { getDashboardPath } from "@/lib/auth";
+import { getDashboardPath } from "@/lib/auth.config";
 import { useEffect } from "react";
 
 export default function DashboardIndexPage() {

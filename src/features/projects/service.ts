@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { CreateProjectInput } from "@/features/projects/schemas";
+import type { ProjectStatus } from "@/generated/prisma/enums";
 
 export async function createProject(data: CreateProjectInput) {
   if (!data.clientId) {
@@ -22,7 +23,7 @@ export async function createProject(data: CreateProjectInput) {
       description: data.description || null,
       type: data.type || null,
       category: data.category || null,
-      status: (data.status as any) || undefined,
+      status: (data.status as ProjectStatus | undefined) || undefined,
       ownerId: data.ownerId || null,
       siteInchargeId: data.siteInchargeId || null,
       accountManagerId: data.accountManagerId || null,

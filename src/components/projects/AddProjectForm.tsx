@@ -75,7 +75,6 @@ export default function AddProjectForm({
     budget: "",
     startDate: "",
     endDate: "",
-    durationDays: "",
     country: "India",
     state: "Maharashtra",
     city: "Mumbai",
@@ -96,7 +95,7 @@ export default function AddProjectForm({
   }, [state.success, router, clientId, redirectPath]);
 
   const fieldError = useMemo(
-    () => (field: string) => state?.fieldErrors?.[field]?.[0] ?? "",
+    () => (field: keyof typeof values) => state?.fieldErrors?.[field]?.[0] ?? "",
     [state],
   );
 
@@ -111,24 +110,20 @@ export default function AddProjectForm({
 
   const selectedClientId = values.clientId || clientId;
 
-  // compute durationDays whenever dates change
-  useEffect(() => {
-    if (values.startDate && values.endDate) {
-      const s = new Date(values.startDate);
-      const e = new Date(values.endDate);
-      const diff = e.getTime() - s.getTime();
-      const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
-      setValues((v) => ({ ...v, durationDays: String(days >= 0 ? days : 0) }));
-    } else {
-      setValues((v) => ({ ...v, durationDays: "" }));
-    }
+  const durationDays = useMemo(() => {
+    if (!values.startDate || !values.endDate) return "";
+    const start = new Date(values.startDate);
+    const end = new Date(values.endDate);
+    const diff = end.getTime() - start.getTime();
+    const days = Math.ceil(diff / (1000 * 60 * 60 * 24));
+    return String(days >= 0 ? days : 0);
   }, [values.startDate, values.endDate]);
 
   return (
     <form action={formAction}>
       <input type="hidden" name="clientId" value={selectedClientId} />
       <input type="hidden" name="code" value={values.code} />
-      <input type="hidden" name="durationDays" value={values.durationDays} />
+      <input type="hidden" name="durationDays" value={durationDays} />
 
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2">
@@ -174,7 +169,7 @@ export default function AddProjectForm({
                   })),
                 ]}
                 value={values.clientId}
-                onChange={(event) => handleChange(event as any)}
+                onChange={(event) => handleChange(event)}
                 error={fieldError("clientId")}
               />
             ) : null}
@@ -184,7 +179,7 @@ export default function AddProjectForm({
               name="name"
               placeholder="Enter project name"
               value={values.name}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
               error={fieldError("name")}
             />
 
@@ -206,7 +201,7 @@ export default function AddProjectForm({
                 { value: "consulting", label: "Consulting" },
               ]}
               value={values.type}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Select
@@ -218,7 +213,7 @@ export default function AddProjectForm({
                 { value: "it", label: "IT" },
               ]}
               value={values.category}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Input
@@ -226,7 +221,7 @@ export default function AddProjectForm({
               name="startDate"
               type="date"
               value={values.startDate}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Input
@@ -234,13 +229,13 @@ export default function AddProjectForm({
               name="endDate"
               type="date"
               value={values.endDate}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Input
               label="Project Duration (days)"
               name="durationDaysDisplay"
-              value={values.durationDays}
+              value={durationDays}
               readOnly
             />
           </div>
@@ -260,7 +255,7 @@ export default function AddProjectForm({
               name="country"
               options={[{ value: "India", label: "India" }]}
               value={values.country}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Select
@@ -268,21 +263,21 @@ export default function AddProjectForm({
               name="state"
               options={[{ value: "Maharashtra", label: "Maharashtra" }]}
               value={values.state}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Input
               label="City"
               name="city"
               value={values.city}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Input
               label="Pin Code"
               name="pinCode"
               value={values.pinCode}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <div className="col-span-2">
@@ -291,7 +286,7 @@ export default function AddProjectForm({
                 name="address"
                 placeholder="Enter full project address"
                 value={values.address}
-                onChange={(event) => handleChange(event as any)}
+                onChange={(event) => handleChange(event)}
               />
             </div>
 
@@ -300,7 +295,7 @@ export default function AddProjectForm({
               name="siteArea"
               placeholder="Enter site area or landmark"
               value={values.siteArea}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
           </div>
         </div>
@@ -323,7 +318,7 @@ export default function AddProjectForm({
                 ...users.map((u) => ({ value: u.id, label: u.name })),
               ]}
               value={values.ownerId}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Select
@@ -334,7 +329,7 @@ export default function AddProjectForm({
                 ...users.map((u) => ({ value: u.id, label: u.name })),
               ]}
               value={values.siteInchargeId}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
 
             <Select
@@ -345,7 +340,7 @@ export default function AddProjectForm({
                 ...users.map((u) => ({ value: u.id, label: u.name })),
               ]}
               value={values.accountManagerId}
-              onChange={(event) => handleChange(event as any)}
+              onChange={(event) => handleChange(event)}
             />
             <div className="row-span-2 col-span-4">
               <label className="block text-sm font-medium text-slate-700">

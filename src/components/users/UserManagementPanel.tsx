@@ -13,7 +13,8 @@ import React, {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import * as XLSX from "xlsx";
+import { readSheet, type CellValue } from "read-excel-file/browser";
+import writeExcelFile from "write-excel-file/browser";
 import { ASSIGNABLE_ROLES, getRoleLabel } from "@/lib/roles";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -34,6 +35,14 @@ const roleOptions = ASSIGNABLE_ROLES.map((role) => ({
   value: role,
   label: getRoleLabel(role),
 }));
+
+function cellToText(cell: CellValue | null | undefined): string {
+  if (cell === null || cell === undefined) return "";
+  if (cell instanceof Date) {
+    return Number.isNaN(cell.getTime()) ? "" : cell.toISOString().slice(0, 10);
+  }
+  return String(cell);
+}
 
 type UserManagementPanelProps = {
   initialUsers: UserListItem[];
@@ -692,21 +701,24 @@ export const UserManagementPanel = forwardRef<
   };
 
   const createUsersFromWorkbook = async (file: File) => {
-    const arrayBuffer = await file.arrayBuffer();
-    const workbook = XLSX.read(arrayBuffer, { type: "array" });
-    const sheetName = workbook.SheetNames[0];
+    const sheetRows = await readSheet(file);
+    const [headerRow, ...dataRows] = sheetRows;
 
-    if (!sheetName) {
+    if (!headerRow || headerRow.length === 0) {
       throw new Error("No worksheet found in the selected file.");
     }
 
-    const worksheet = workbook.Sheets[sheetName];
-    const rows: Array<Record<string, unknown>> = XLSX.utils.sheet_to_json<
-      Record<string, unknown>
-    >(worksheet, {
-      defval: "",
-      raw: false,
-    });
+    const headers = headerRow.map((cell) => cellToText(cell));
+    const rows: Array<Record<string, unknown>> = dataRows
+      .filter((row) => row.some((cell) => cell !== null && cell !== ""))
+      .map((row) => {
+        const record: Record<string, unknown> = {};
+        headers.forEach((header, index) => {
+          if (!header) return;
+          record[header] = cellToText(row[index] ?? null);
+        });
+        return record;
+      });
 
     return parseImportedRows(rows);
   };
@@ -722,7 +734,7 @@ export const UserManagementPanel = forwardRef<
     fileInputRef.current?.click();
   };
 
-  const handleDownloadEmployees = () => {
+  const handleDownloadEmployees = async () => {
     const exportHeaders = [
       "employee id",
       "name",
@@ -827,14 +839,22 @@ export const UserManagementPanel = forwardRef<
       "profile photo url": user.profilePhotoUrl ?? "",
     }));
 
-    const worksheet = XLSX.utils.json_to_sheet(sheetRows, {
-      header: [...exportHeaders],
-    });
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, "Employees");
+    const exportRows: string[][] = [
+      [...exportHeaders],
+      ...sheetRows.map((row) =>
+        exportHeaders.map((header) => String(row[header] ?? "")),
+      ),
+    ];
 
     const dateStamp = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(workbook, `employees-${dateStamp}.xlsx`);
+    try {
+      await writeExcelFile(exportRows, { sheet: "Employees" }).toFile(
+        `employees-${dateStamp}.xlsx`,
+      );
+    } catch (error) {
+      console.error("Failed to export employees:", error);
+      toast.error("Unable to export employees.");
+    }
   };
 
   const handleParsedImportRows = async (rows: ParsedImportRow[]) => {
@@ -1210,7 +1230,7 @@ export const UserManagementPanel = forwardRef<
     }
 
     let unchangedRows = 0;
-    let changedSet = new Set<string>();
+    const changedSet = new Set<string>();
 
     if (createdUsers.length > 0 || updatedUsers.length > 0) {
       setUsers((current) => {
@@ -1638,7 +1658,7 @@ export const UserManagementPanel = forwardRef<
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept=".xlsx,.xls,.csv"
+                  accept=".xlsx"
                   className="hidden"
                   onChange={handleFileChange}
                 />

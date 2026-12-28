@@ -1,4 +1,4 @@
-import { Role } from "@prisma/client";
+import {  Role  } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
 
 export class AuthError extends Error {

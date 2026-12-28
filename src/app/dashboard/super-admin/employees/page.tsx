@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { AttendanceStatus, Role } from "@prisma/client";
+import {  AttendanceStatus, Role  } from "@/generated/prisma/enums";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import UserManagementPanelClient from "@/components/users/UserManagementPanelClient";

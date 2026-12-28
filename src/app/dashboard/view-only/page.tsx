@@ -31,9 +31,9 @@ export default function ViewOnlyDashboardPage() {
       </section>
 
       <section className="grid gap-4 md:grid-cols-3">
-        <StatCard label="Reports available" value="24" />
-        <StatCard label="Active viewers" value="8" />
-        <StatCard label="Audit items" value="2" />
+        <StatCard title="Reports available" value="24" icon={null} />
+        <StatCard title="Active viewers" value="8" icon={null} />
+        <StatCard title="Audit items" value="2" icon={null} />
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -42,15 +42,6 @@ export default function ViewOnlyDashboardPage() {
           Your permissions are limited to viewing dashboards and system analytics. No edits are allowed.
         </p>
       </section>
-    </div>
-  );
-}
-
-function StatCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <p className="text-sm text-slate-500">{label}</p>
-      <p className="mt-2 text-3xl font-bold text-slate-900">{value}</p>
     </div>
   );
 }

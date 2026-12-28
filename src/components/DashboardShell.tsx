@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import type { Role } from "@prisma/client";
+import type {  Role  } from "@/generated/prisma/enums";
 import LogoutButton from "@/components/LogoutButton";
 
 type DashboardShellProps = {

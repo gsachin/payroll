@@ -42,7 +42,6 @@ export default async function AddAssignmentPage({ params }: Props) {
       </div>
 
       {/* Client component handles interactive selection */}
-      {/* @ts-expect-error Server -> Client */}
       <AssignEmployeesPanel project={project} initialEmployees={employees} />
     </div>
   );

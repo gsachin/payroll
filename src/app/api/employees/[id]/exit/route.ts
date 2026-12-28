@@ -1,4 +1,4 @@
-import { EmploymentStatus, Role } from "@prisma/client";
+import {  EmploymentStatus, Role  } from "@/generated/prisma/enums";
 import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { auth } from "@/lib/auth";

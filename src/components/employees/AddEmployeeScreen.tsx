@@ -1,7 +1,7 @@
 ﻿"use client";
 
 import Link from "next/link";
-import { useEffect, useState, useTransition, type FormEvent } from "react";
+import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import {
@@ -103,15 +103,6 @@ export default function AddEmployeeScreen({
     employee ?? defaultFormValues,
   );
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-
-  useEffect(() => {
-    if (employee) {
-      setFormValues(employee);
-      setActiveStep(1);
-    } else {
-      setFormValues(defaultFormValues);
-    }
-  }, [employee]);
 
   const handleChange = (field: keyof FormValues, value: string) => {
     setFieldErrors((current) => ({ ...current, [field]: undefined }));

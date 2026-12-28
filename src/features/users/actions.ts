@@ -23,7 +23,7 @@ function formatZodErrors(error: ZodError): Record<string, string[]> {
   return error.flatten().fieldErrors as Record<string, string[]>;
 }
 
-function handleActionError(error: unknown): ActionResult {
+function handleActionError<T>(error: unknown): ActionResult<T> {
   if (error instanceof ZodError) {
     return {
       success: false,

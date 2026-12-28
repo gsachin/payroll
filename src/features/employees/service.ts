@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
-import { Role } from "@prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
+import { Role } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import {
   CreateEmployeeInput,
@@ -73,9 +74,9 @@ type EmployeeRecord = {
   address?: string | null;
   profilePhotoUrl?: string | null;
   joiningDate?: Date | null;
-  employmentStatus?: typeof import("@prisma/client").EmploymentStatus | null;
+  employmentStatus?: "ACTIVE" | "INACTIVE" | null;
   labourRate?: number | null;
-  labourRateType?: typeof import("@prisma/client").LabourRateType | null;
+  labourRateType?: "DAILY_WAGE" | "PER_DAY_RATE" | null;
   organizationId?: string | null;
   organization?: { name: string } | null;
   createdAt: Date;
@@ -110,13 +111,13 @@ export async function listEmployees(
   options?: {
     search?: string;
     organizationId?: string | null;
-    employmentStatus?: string;
+    employmentStatus?: "ACTIVE" | "INACTIVE";
     activeOnly?: boolean;
     page?: number;
     perPage?: number;
   },
 ) {
-  const where: any = { role: { in: ["EMPLOYEE", "ADMIN"] } };
+  const where: Prisma.UserWhereInput = { role: { in: ["EMPLOYEE", "ADMIN"] } };
 
   if (actor.role === "ADMIN") {
     where.organizationId = actor.organizationId;
@@ -137,8 +138,8 @@ export async function listEmployees(
   if (options?.search) {
     const search = options.search.trim();
     where.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { email: { contains: search, mode: "insensitive" } },
+      { name: { contains: search } },
+      { email: { contains: search } },
       { mobileNumber: { contains: search } },
     ];
   }
@@ -335,7 +336,7 @@ export async function updateEmployee(input: UpdateEmployeeInput, actorId: string
     throw new Error("A user with this email already exists.");
   }
 
-  const data: any = {
+  const data: Prisma.UserUncheckedUpdateInput = {
     name: input.name,
     employeeCode: input.employeeCode,
     email: input.email,

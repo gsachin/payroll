@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 type Payment = {
   id: string;
@@ -160,22 +160,18 @@ export default function Payments() {
     "All Methods",
     ...new Set(payments.map((payment) => payment.method)),
   ];
-  const visiblePayments = useMemo(
-    () =>
-      payments.filter((payment) => {
-        const query = search.toLowerCase();
-        return (
-          (!query ||
-            `${payment.id} ${payment.invoice} ${payment.client} ${payment.reference}`
-              .toLowerCase()
-              .includes(query)) &&
-          (client === "All Clients" || payment.client === client) &&
-          (project === "All Projects" || payment.project === project) &&
-          (method === "All Methods" || payment.method === method)
-        );
-      }),
-    [client, method, project, search],
-  );
+  const visiblePayments = payments.filter((payment) => {
+    const query = search.toLowerCase();
+    return (
+      (!query ||
+        `${payment.id} ${payment.invoice} ${payment.client} ${payment.reference}`
+          .toLowerCase()
+          .includes(query)) &&
+      (client === "All Clients" || payment.client === client) &&
+      (project === "All Projects" || payment.project === project) &&
+      (method === "All Methods" || payment.method === method)
+    );
+  });
 
   function exportPayments() {
     const csv = [

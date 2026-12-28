@@ -4,13 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Button } from "@/components/ui/Button";
 import ProjectActionsMenu from "@/components/projects/ProjectActionsMenu";
+
+type ProjectRow = {
+  id: string;
+  name: string;
+  code: string | null;
+  status: string;
+  client?: { name: string } | null;
+};
 
 export default function ProjectsPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
-  const [projects, setProjects] = useState<any[]>([]);
+  const [projects, setProjects] = useState<ProjectRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -25,7 +32,7 @@ export default function ProjectsPage() {
         try {
           const response = await fetch("/api/projects");
           if (response.ok) {
-            const data = await response.json();
+            const data = (await response.json()) as ProjectRow[];
             setProjects(data);
           }
         } catch (error) {
@@ -76,10 +83,10 @@ export default function ProjectsPage() {
             </tr>
           </thead>
           <tbody className="divide-y">
-            {projects.map((p: any) => (
+            {projects.map((p) => (
               <tr key={p.id} className="text-sm text-slate-700">
                 <td className="px-4 py-4">{p.name}</td>
-                <td className="px-4 py-4">{p.code}</td>
+                <td className="px-4 py-4">{p.code ?? "-"}</td>
                 <td className="px-4 py-4">{p.client?.name ?? "-"}</td>
                 <td className="px-4 py-4">{p.status}</td>
                 <td className="px-4 py-4">
