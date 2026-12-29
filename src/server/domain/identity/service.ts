@@ -557,6 +557,15 @@ export async function logout(
         select: { id: true, family_id: true, user_id: true },
       });
       if (session && session.user_id === actor.id) {
+        const familySessions = await tx.device_session.findMany({
+          where: { family_id: session.family_id },
+          select: { id: true },
+        });
+        await tx.push_token.deleteMany({
+          where: {
+            session_id: { in: familySessions.map((row) => row.id) },
+          },
+        });
         await revokeFamily(tx, session.family_id, now);
       }
     }

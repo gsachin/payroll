@@ -1,23 +1,17 @@
-"use client";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 
-import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
-import { getDashboardPath } from "@/lib/auth.config";
-import { useEffect } from "react";
+import { getTargetPrisma } from "@/server/platform/runtime";
+import {
+  resolveWebSession,
+  WEB_SESSION_COOKIE,
+} from "@/server/web/session-core";
 
-export default function HomePage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (status !== "loading") {
-      if (session?.user?.role) {
-        router.replace(getDashboardPath(session.user.role));
-      } else {
-        router.replace("/login");
-      }
-    }
-  }, [session, status, router]);
-
-  return <div className="flex items-center justify-center min-h-screen">Loading...</div>;
+export default async function HomePage() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(WEB_SESSION_COOKIE)?.value;
+  const session = token
+    ? await resolveWebSession(getTargetPrisma(), token)
+    : null;
+  redirect(session ? "/settings" : "/login");
 }

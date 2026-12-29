@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import type {  Role  } from "@/generated/prisma/enums";
+type Role =
+  | "SUPER_ADMIN"
+  | "ADMIN"
+  | "SUPERVISOR"
+  | "EMPLOYEE"
+  | "VIEWER"
+  | "VIEW_ONLY_ADMIN";
 import LogoutButton from "@/components/LogoutButton";
 
 type DashboardShellProps = {
@@ -87,7 +93,7 @@ const navItems: NavItem[] = [
   },
   {
     title: "Attendance",
-    href: "/dashboard/attendance",
+    href: "/attendance",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -221,7 +227,7 @@ const navItems: NavItem[] = [
   // },
   {
     title: "Payroll",
-    href: "/dashboard/payroll",
+    href: "/payroll",
     icon: (
       <svg
         viewBox="0 0 24 24"
@@ -259,7 +265,7 @@ const navItems: NavItem[] = [
   // },
   {
     title: "Invoices",
-    href: "/dashboard/invoices",
+    href: "/invoices",
     icon: (
       <svg
         viewBox="0 0 24 24"

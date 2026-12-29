@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_name">Payroll updates</string>
+    <string name="notification_channel_description">Requests, payslips, attendance and account updates</string>
+    <string name="notification_generic_title">Payroll update</string>
+    <string name="notification_generic_body">Open the app to view this update.</string>
+</resources>

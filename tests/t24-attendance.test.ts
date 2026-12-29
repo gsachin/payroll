@@ -1008,18 +1008,18 @@ test("T24-06 getRoster returns scoped rows with expected, existing day and locke
     const supervisorAResult = await fetchRoster(tokenA, project.id, DAY1);
     assert.equal(supervisorAResult.response.status, 200);
     assertValid(validators.success.getRoster, supervisorAResult.body, "T24-06 A");
-    const supervisorA = supervisorAResult.body.data as Roster;
+    const supervisorARoster = supervisorAResult.body.data as Roster;
     assert.deepEqual(
-      supervisorA.rows.map((row) => row.placementId).sort(),
+      supervisorARoster.rows.map((row) => row.placementId).sort(),
       [placement1.id, placement2.id].sort(),
     );
 
     const supervisorBResult = await fetchRoster(tokenB, project.id, DAY1);
     assert.equal(supervisorBResult.response.status, 200);
     assertValid(validators.success.getRoster, supervisorBResult.body, "T24-06 B");
-    const supervisorB = supervisorBResult.body.data as Roster;
+    const supervisorBRoster = supervisorBResult.body.data as Roster;
     assert.deepEqual(
-      supervisorB.rows.map((row) => row.placementId),
+      supervisorBRoster.rows.map((row) => row.placementId),
       [placement3.id],
     );
 
@@ -1366,8 +1366,17 @@ test("T24-09 markAttendance covers forbidden roles and invalid input", async () 
 
     const otherProject = await createProject(prisma, orgId, "Other Project");
     const otherDate = "2026-02-10";
+    // A separate employee: placement has an exclusion constraint on
+    // (employee_id, daterange), so one employee cannot hold two overlapping
+    // placements.
+    const otherProjectEmployee = await createUser(
+      prisma,
+      orgId,
+      "EMPLOYEE",
+      "Other Project Person",
+    );
     const inactivePlacement = await createPlacement(prisma, orgId, {
-      employeeId: employee.id,
+      employeeId: otherProjectEmployee.id,
       projectId: otherProject.id,
       jobRoleId: role.id,
       supervisorId: users.SUPERVISOR.id,

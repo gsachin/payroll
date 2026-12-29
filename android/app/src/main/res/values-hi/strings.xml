@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="notification_channel_name">पेरोल अपडेट</string>
+    <string name="notification_channel_description">अनुरोध, पेस्लिप, उपस्थिति और खाता अपडेट</string>
+    <string name="notification_generic_title">पेरोल अपडेट</string>
+    <string name="notification_generic_body">यह अपडेट देखने के लिए ऐप खोलें।</string>
+</resources>
