@@ -203,6 +203,20 @@ export type GatedAction = (typeof GATED_ACTIONS)[number];
 
 const ADMIN_ROLES: readonly Role[] = ["SUPER_ADMIN", "ADMIN"];
 
+/**
+ * Actions that can carry a step-up grant but are intentionally not listed in
+ * `GATED_ACTIONS`: they are not advertised through `GET /me/capabilities`
+ * because the client can detect the precondition itself (for example the
+ * `locked` flag on an attendance roster).
+ */
+export const STEP_UP_ONLY_ACTIONS = [
+  "markAttendance",
+  "correctDay",
+  "createRequest",
+] as const;
+
+export type StepUpOnlyAction = (typeof STEP_UP_ONLY_ACTIONS)[number];
+
 const GATED_ACTION_ROLES: Readonly<Record<GatedAction, readonly Role[]>> = {
   resetPin: ADMIN_ROLES,
   updatePerson: ADMIN_ROLES,
@@ -229,15 +243,41 @@ const GATED_ACTION_ROLES: Readonly<Record<GatedAction, readonly Role[]>> = {
 
 const GATED_ACTION_SET: ReadonlySet<string> = new Set(GATED_ACTIONS);
 
+const STEP_UP_ONLY_ACTION_ROLES: Readonly<
+  Record<StepUpOnlyAction, readonly Role[]>
+> = {
+  markAttendance: ADMIN_ROLES,
+  correctDay: ADMIN_ROLES,
+  createRequest: [
+    "SUPER_ADMIN",
+    "ADMIN",
+    "SUPERVISOR",
+    "EMPLOYEE",
+  ],
+};
+
+const STEP_UP_ONLY_ACTION_SET: ReadonlySet<string> = new Set(
+  STEP_UP_ONLY_ACTIONS,
+);
+
 export function isGatedAction(action: string): action is GatedAction {
   return GATED_ACTION_SET.has(action);
 }
 
+export function isStepUpOnlyAction(
+  action: string,
+): action is StepUpOnlyAction {
+  return STEP_UP_ONLY_ACTION_SET.has(action);
+}
+
 export function actionAllowsRole(action: string, role: Role): boolean {
-  if (!isGatedAction(action)) {
-    return false;
+  if (isGatedAction(action)) {
+    return GATED_ACTION_ROLES[action].includes(role);
   }
-  return GATED_ACTION_ROLES[action].includes(role);
+  if (isStepUpOnlyAction(action)) {
+    return STEP_UP_ONLY_ACTION_ROLES[action].includes(role);
+  }
+  return false;
 }
 
 export function capabilitiesFor(role: Role): CapabilityId[] {

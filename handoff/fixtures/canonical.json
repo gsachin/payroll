@@ -1,0 +1,162 @@
+{
+ "status": "PROPOSED - payroll owner must sign before go-live",
+ "cases": [
+  {
+   "id": "FX-01",
+   "title": "Day shifts, allowances billable",
+   "input": {
+    "costRatePaise": 80000,
+    "billRatePaise": 120000,
+    "nightAllowancePaise": 10000,
+    "otherAllowancePaise": 5000,
+    "days": [
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "HALF_DAY",
+     "HALF_DAY",
+     "WFH",
+     "ABSENT"
+    ],
+    "nightShift": false,
+    "allowancesBillable": true,
+    "intraState": true
+   },
+   "expected": {
+    "payGrossPaise": 1020000,
+    "invoiceSubtotalPaise": 1500000,
+    "cgstPaise": 135000,
+    "sgstPaise": 135000,
+    "invoiceTotalPaise": 1770000
+   }
+  },
+  {
+   "id": "FX-02",
+   "title": "Night shifts, allowances billable",
+   "input": {
+    "costRatePaise": 80000,
+    "billRatePaise": 120000,
+    "nightAllowancePaise": 10000,
+    "otherAllowancePaise": 5000,
+    "days": [
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "HALF_DAY",
+     "HALF_DAY",
+     "WFH",
+     "ABSENT"
+    ],
+    "nightShift": true,
+    "allowancesBillable": true,
+    "intraState": true
+   },
+   "expected": {
+    "payGrossPaise": 1140000,
+    "invoiceSubtotalPaise": 1620000,
+    "cgstPaise": 145800,
+    "sgstPaise": 145800,
+    "invoiceTotalPaise": 1911600
+   }
+  },
+  {
+   "id": "FX-03",
+   "title": "Day shifts, allowances not billable",
+   "input": {
+    "costRatePaise": 80000,
+    "billRatePaise": 120000,
+    "nightAllowancePaise": 10000,
+    "otherAllowancePaise": 5000,
+    "days": [
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "PRESENT",
+     "HALF_DAY",
+     "HALF_DAY",
+     "WFH",
+     "ABSENT"
+    ],
+    "nightShift": false,
+    "allowancesBillable": false,
+    "intraState": true
+   },
+   "expected": {
+    "payGrossPaise": 1020000,
+    "invoiceSubtotalPaise": 1440000,
+    "cgstPaise": 129600,
+    "sgstPaise": 129600,
+    "invoiceTotalPaise": 1699200
+   }
+  },
+  {
+   "id": "FX-04",
+   "title": "Half-up rounding on a half day",
+   "input": {
+    "costRatePaise": 80001,
+    "billRatePaise": 120001,
+    "nightAllowancePaise": 10000,
+    "otherAllowancePaise": 5000,
+    "days": [
+     "HALF_DAY"
+    ],
+    "nightShift": false,
+    "allowancesBillable": false,
+    "intraState": true
+   },
+   "expected": {
+    "payGrossPaise": 42501,
+    "invoiceSubtotalPaise": 60001,
+    "cgstPaise": 5400,
+    "sgstPaise": 5400,
+    "invoiceTotalPaise": 70801
+   }
+  },
+  {
+   "id": "FX-05",
+   "title": "Advance recovery cap 25% on FX-01",
+   "input": {
+    "grossPaise": 1020000,
+    "outstandingPaise": 500000,
+    "capPercent": 25
+   },
+   "expected": {
+    "recoveryPaise": 255000,
+    "netPaise": 765000,
+    "outstandingAfterPaise": 245000
+   }
+  },
+  {
+   "id": "FX-06",
+   "title": "ABSENT corrected to PRESENT after lock (day shift)",
+   "input": {
+    "costRatePaise": 80000,
+    "otherAllowancePaise": 5000
+   },
+   "expected": {
+    "nextRunExtraPaise": 85000,
+    "timesPaid": 1
+   }
+  }
+ ]
+}

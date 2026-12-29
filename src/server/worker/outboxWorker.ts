@@ -3,6 +3,8 @@ import { z } from "zod";
 
 import type { TargetPrismaClient } from "../platform/db";
 import { getFileStorage, type FileStorage } from "../domain/files/storage";
+import { renderPayslipPdf } from "../domain/payroll/payslipPdf";
+import { renderSettlementPdf } from "../domain/people/settlementPdf";
 
 export const DEFAULT_LEASE_MS = 30_000;
 export const DEFAULT_MAX_ATTEMPTS = 5;
@@ -152,8 +154,213 @@ export const handleFileGenerate: OutboxHandler = async (job, context) => {
   }
 };
 
+const payslipPayloadSchema = z.object({
+  lineId: z.string().uuid(),
+});
+
+const payslipSnapshotSchema = z.object({
+  periodStart: z.string(),
+  periodEnd: z.string(),
+  policyVersion: z.string(),
+  employeeId: z.string(),
+  name: z.string(),
+  payableDays: z.number(),
+  grossPaise: z.number().int(),
+  netPaise: z.number().int(),
+  items: z.array(
+    z.object({
+      kind: z.string(),
+      description: z.string(),
+      workDate: z.string().optional(),
+      amountPaise: z.number().int(),
+    }),
+  ),
+});
+
+/**
+ * PAY-02 "payslip PDF outbox": renders the payslip strictly from the
+ * snapshot frozen when the run was drafted, stores it as a private PAYSLIP
+ * file and links it from the pay line. Retry-idempotent through the unique
+ * storage key.
+ */
+export const handlePayslipGenerate: OutboxHandler = async (job, context) => {
+  const payload = payslipPayloadSchema.parse(job.payload);
+  const line = await context.prisma.pay_line.findUnique({
+    where: { id: payload.lineId },
+    include: { pay_run: true },
+  });
+  if (!line || line.pay_run.org_id !== job.orgId) {
+    throw new Error(`Pay line ${payload.lineId} was not found.`);
+  }
+  if (!line.payslip_snapshot) {
+    throw new Error(`Pay line ${payload.lineId} has no payslip snapshot.`);
+  }
+  const snapshot = payslipSnapshotSchema.parse(line.payslip_snapshot);
+  const employee = await context.prisma.user_account.findUnique({
+    where: { id: line.employee_id },
+    select: { full_name: true },
+  });
+  if (!employee) {
+    throw new Error(`Employee ${line.employee_id} was not found.`);
+  }
+  const bytes = renderPayslipPdf({
+    name: employee.full_name,
+    employeeId: snapshot.employeeId,
+    periodStart: snapshot.periodStart,
+    periodEnd: snapshot.periodEnd,
+    payableDays: snapshot.payableDays,
+    status: line.status,
+    ...(line.paid_at ? { paidAt: line.paid_at.toISOString() } : {}),
+    ...(line.payment_reference
+      ? { paymentReference: line.payment_reference }
+      : {}),
+    ...(line.bank_last4 ? { bankLast4: line.bank_last4 } : {}),
+    grossPaise: snapshot.grossPaise,
+    netPaise: snapshot.netPaise,
+    items: snapshot.items,
+  });
+  const storageKey = `payslip/${line.id}/${job.id}`;
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let file = await context.prisma.file_object.findUnique({
+    where: { storage_key: storageKey },
+    select: { id: true },
+  });
+  if (!file) {
+    await context.storage.putObject(storageKey, bytes, "application/pdf");
+    try {
+      const created = await context.prisma.file_object.create({
+        data: {
+          org_id: job.orgId,
+          kind: "PAYSLIP",
+          entity_type: "pay_line",
+          entity_id: line.id,
+          storage_key: storageKey,
+          file_name: `payslip-${line.id}.pdf`,
+          content_type: "application/pdf",
+          size_bytes: BigInt(bytes.length),
+          sha256,
+          status: "READY",
+          uploaded_by: line.paid_by,
+        },
+      });
+      file = { id: created.id };
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+      file = await context.prisma.file_object.findUniqueOrThrow({
+        where: { storage_key: storageKey },
+        select: { id: true },
+      });
+    }
+  }
+  if (line.payslip_file_id !== file.id) {
+    await context.prisma.pay_line.update({
+      where: { id: line.id },
+      data: { payslip_file_id: file.id },
+    });
+  }
+};
+
+const settlementPayloadSchema = z.object({
+  settlementId: z.string().uuid(),
+});
+
+const settlementSnapshotSchema = z.object({
+  employeeId: z.string().uuid(),
+  lastWorkingDate: z.string(),
+  reason: z.string(),
+  netPaise: z.number().int(),
+  items: z.array(
+    z.object({
+      kind: z.string(),
+      description: z.string(),
+      workDate: z.string().optional(),
+      amountPaise: z.number().int(),
+    }),
+  ),
+});
+
+/**
+ * PPL-04 "settlement PDF outbox": renders the settlement statement strictly
+ * from the snapshot frozen when the person exited, stores it as a private
+ * SETTLEMENT file and links it to the settlement.
+ */
+export const handleSettlementPdf: OutboxHandler = async (job, context) => {
+  const payload = settlementPayloadSchema.parse(job.payload);
+  const settlement = await context.prisma.settlement.findUnique({
+    where: { id: payload.settlementId },
+  });
+  if (!settlement) {
+    throw new Error(`Settlement ${payload.settlementId} was not found.`);
+  }
+  if (!settlement.snapshot) {
+    throw new Error(`Settlement ${payload.settlementId} has no snapshot.`);
+  }
+  const employee = await context.prisma.user_account.findUnique({
+    where: { id: settlement.employee_id },
+    select: { org_id: true, full_name: true },
+  });
+  if (!employee || employee.org_id !== job.orgId) {
+    throw new Error(`Settlement ${payload.settlementId} was not found.`);
+  }
+  const snapshot = settlementSnapshotSchema.parse(settlement.snapshot);
+  const bytes = renderSettlementPdf({
+    name: employee.full_name,
+    employeeId: snapshot.employeeId,
+    lastWorkingDate: snapshot.lastWorkingDate,
+    status: settlement.status,
+    reason: snapshot.reason,
+    netPaise: snapshot.netPaise,
+    items: snapshot.items,
+  });
+  const storageKey = `settlement/${settlement.id}/${job.id}`;
+  const sha256 = createHash("sha256").update(bytes).digest("hex");
+  let file = await context.prisma.file_object.findUnique({
+    where: { storage_key: storageKey },
+    select: { id: true },
+  });
+  if (!file) {
+    await context.storage.putObject(storageKey, bytes, "application/pdf");
+    try {
+      const created = await context.prisma.file_object.create({
+        data: {
+          org_id: job.orgId,
+          kind: "SETTLEMENT",
+          entity_type: "settlement",
+          entity_id: settlement.id,
+          storage_key: storageKey,
+          file_name: `settlement-${settlement.id}.pdf`,
+          content_type: "application/pdf",
+          size_bytes: BigInt(bytes.length),
+          sha256,
+          status: "READY",
+          uploaded_by: null,
+        },
+      });
+      file = { id: created.id };
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) {
+        throw error;
+      }
+      file = await context.prisma.file_object.findUniqueOrThrow({
+        where: { storage_key: storageKey },
+        select: { id: true },
+      });
+    }
+  }
+  if (settlement.file_id !== file.id) {
+    await context.prisma.settlement.update({
+      where: { id: settlement.id },
+      data: { file_id: file.id },
+    });
+  }
+};
+
 export const DEFAULT_OUTBOX_HANDLERS: OutboxHandlers = {
   "file.generate": handleFileGenerate,
+  "payroll.payslip": handlePayslipGenerate,
+  "settlement.pdf": handleSettlementPdf,
 };
 
 export async function executeOutboxJob(

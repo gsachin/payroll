@@ -6,6 +6,7 @@ import {
   hashOpaqueToken,
   PASSWORD_RESET_TTL_MS,
 } from "../identity/tokens";
+import { acquireRecoveryLock } from "../payroll/advanceService";
 import type { Actor } from "../../platform/auth";
 import { writeAuditLog } from "../../platform/audit";
 import type { DbClient, TargetPrismaClient } from "../../platform/db";
@@ -21,6 +22,11 @@ import {
   PERSON_ROLES,
   PERSON_STATUSES,
 } from "./peopleSchemas";
+import type { ExitReq } from "./settlementSchemas";
+import {
+  createSettlementForExit,
+  type SettlementDto,
+} from "./settlementService";
 
 type AnyDb = DbClient | TargetPrismaClient;
 type PersonRole = (typeof PERSON_ROLES)[number];
@@ -247,7 +253,7 @@ async function consumePersonStepUp(
   actor: Actor,
   sessionId: string | null,
   grantToken: string | null,
-  action: "updatePerson" | "deleteTestPerson" | "archivePerson",
+  action: "updatePerson" | "deleteTestPerson" | "archivePerson" | "exitPerson",
   resourceId: string,
   context: ServiceContext,
   auditAction: string,
@@ -929,4 +935,200 @@ export async function archivePerson(
     requestId: context.requestId,
   });
   return toPersonDto(updated);
+}
+
+/**
+ * PPL-04 "exit and final settlement" (T33): the person's placements end on
+ * their last working date, `exited_on` blocks any login after that date, and
+ * every day up to it is claimed exactly once into a settlement — so a later
+ * pay run can never pay those days again. The grant is consumed only after
+ * every check passes; nothing is written when a check refuses.
+ */
+export async function exitPerson(
+  tx: DbClient,
+  rootPrisma: TargetPrismaClient,
+  actor: Actor,
+  sessionId: string | null,
+  id: string,
+  grantToken: string | null,
+  input: ExitReq,
+  context: ServiceContext,
+): Promise<SettlementDto> {
+  requireCapability(actor, "settlement.exit");
+  let target: UserRow;
+  try {
+    target = await requireTarget(tx, actor, id);
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "NOT_FOUND") {
+      await audit(rootPrisma, {
+        orgId: actor.orgId,
+        actorId: actor.id,
+        action: "people.exit",
+        entityType: "user_account",
+        entityId: id,
+        result: "DENY",
+        metadata: { reason: "not_found" },
+        requestId: context.requestId,
+      });
+    }
+    throw error;
+  }
+
+  if (target.exited_on) {
+    throw new DomainError(
+      "CONFLICT",
+      "This person has already been exited.",
+    );
+  }
+
+  const lastWorkingDate = new Date(`${input.lastWorkingDate}T00:00:00.000Z`);
+  const placements = await tx.placement.findMany({
+    where: { employee_id: target.id, org_id: actor.orgId, voided_at: null },
+    select: { id: true, start_date: true, end_date: true },
+    orderBy: { start_date: "asc" },
+  });
+  const latestStart = placements.reduce<Date | null>(
+    (latest, placement) =>
+      !latest || placement.start_date > latest ? placement.start_date : latest,
+    null,
+  );
+  if (latestStart && lastWorkingDate.getTime() < latestStart.getTime()) {
+    throw new DomainError(
+      "VALIDATION_FAILED",
+      "lastWorkingDate must not be before this person's placements start.",
+      {
+        fields: [
+          {
+            path: "lastWorkingDate",
+            code: "invalid",
+            message: `lastWorkingDate must not be before ${formatDateOnly(latestStart)}.`,
+          },
+        ],
+      },
+    );
+  }
+
+  // T33-02: nobody may leave on a date the roster still marks work for.
+  const laterDay = await tx.attendance_day.findFirst({
+    where: {
+      org_id: actor.orgId,
+      employee_id: target.id,
+      work_date: { gt: lastWorkingDate },
+    },
+    select: { work_date: true },
+    orderBy: { work_date: "asc" },
+  });
+  if (laterDay) {
+    const markedOn = formatDateOnly(laterDay.work_date);
+    await audit(rootPrisma, {
+      orgId: actor.orgId,
+      actorId: actor.id,
+      action: "people.exit",
+      entityType: "user_account",
+      entityId: target.id,
+      result: "DENY",
+      metadata: {
+        reason: "attendance_after_last_working_date",
+        lastWorkingDate: input.lastWorkingDate,
+        markedOn,
+      },
+      requestId: context.requestId,
+    });
+    throw new DomainError(
+      "CONFLICT",
+      `Attendance is marked on ${markedOn}, after the last working date. Void those marks or choose a later last working date.`,
+    );
+  }
+
+  // T33-01: a draft run already holding these days must be voided first, so
+  // the settlement and the run can never both claim a day.
+  const draftClaim = await tx.pay_line_item.findFirst({
+    where: {
+      voided_at: null,
+      attendance_day: { employee_id: target.id },
+      pay_line: { pay_run: { org_id: actor.orgId, status: "DRAFT" } },
+    },
+    select: { id: true },
+  });
+  if (draftClaim) {
+    await audit(rootPrisma, {
+      orgId: actor.orgId,
+      actorId: actor.id,
+      action: "people.exit",
+      entityType: "user_account",
+      entityId: target.id,
+      result: "DENY",
+      metadata: { reason: "claimed_by_draft_pay_run" },
+      requestId: context.requestId,
+    });
+    throw new DomainError(
+      "CONFLICT",
+      "This person's days are claimed by a draft pay run. Void the draft run before exiting.",
+    );
+  }
+
+  await consumePersonStepUp(
+    tx,
+    rootPrisma,
+    actor,
+    sessionId,
+    grantToken,
+    "exitPerson",
+    target.id,
+    context,
+    "people.exit",
+  );
+
+  // Same lock order as draftPayRun: the recovery lock is always taken last.
+  await acquireRecoveryLock(tx, actor.orgId);
+
+  await tx.user_account.updateMany({
+    where: { id: target.id, org_id: actor.orgId, exited_on: null },
+    data: { exited_on: lastWorkingDate, version: { increment: 1 } },
+  });
+  for (const placement of placements) {
+    if (
+      placement.end_date &&
+      placement.end_date.getTime() <= lastWorkingDate.getTime()
+    ) {
+      continue;
+    }
+    await tx.placement.updateMany({
+      where: {
+        id: placement.id,
+        OR: [{ end_date: null }, { end_date: { gt: lastWorkingDate } }],
+      },
+      data: {
+        end_date: lastWorkingDate,
+        end_reason: input.reason,
+        version: { increment: 1 },
+      },
+    });
+  }
+
+  const settlement = await createSettlementForExit(tx, {
+    orgId: actor.orgId,
+    actorId: actor.id,
+    requestId: context.requestId,
+    employeeId: target.id,
+    lastWorkingDate: input.lastWorkingDate,
+    reason: input.reason,
+    ...(input.note ? { note: input.note } : {}),
+  });
+
+  await audit(tx, {
+    orgId: actor.orgId,
+    actorId: actor.id,
+    action: "people.exit",
+    entityType: "user_account",
+    entityId: target.id,
+    result: "ALLOW",
+    metadata: {
+      lastWorkingDate: input.lastWorkingDate,
+      reason: input.reason,
+      settlementId: settlement.id,
+    },
+    requestId: context.requestId,
+  });
+  return settlement;
 }

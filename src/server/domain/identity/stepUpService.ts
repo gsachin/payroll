@@ -14,6 +14,7 @@ import {
   capabilitiesFor,
   gatedActionsFor,
   isGatedAction,
+  isStepUpOnlyAction,
   resolvePolicyVersion,
 } from "./capabilities";
 import type {
@@ -246,7 +247,7 @@ export async function stepUpChallenge(
   const activeSessionId = requireSessionId(sessionId);
   const now = context.now ?? new Date();
 
-  if (!isGatedAction(input.action)) {
+  if (!isGatedAction(input.action) && !isStepUpOnlyAction(input.action)) {
     throw validationError("action", "INVALID", "Unknown gated action.");
   }
   if (!actionAllowsRole(input.action, actor.role)) {
@@ -339,7 +340,7 @@ export async function stepUpVerify(
   const activeSessionId = requireSessionId(sessionId);
   const now = context.now ?? new Date();
 
-  if (!isGatedAction(input.action)) {
+  if (!isGatedAction(input.action) && !isStepUpOnlyAction(input.action)) {
     throw validationError("action", "INVALID", "Unknown gated action.");
   }
   if (!actionAllowsRole(input.action, actor.role)) {

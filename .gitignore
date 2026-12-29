@@ -13,3 +13,6 @@ prisma/*.db
 !.env.example
 .DS_Store
 coverage/
+.gradle/
+.kotlin/
+local.properties

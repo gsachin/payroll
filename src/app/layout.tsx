@@ -1,7 +1,6 @@
-"use client";
-
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+
 import Providers from "@/components/Providers";
 import "./globals.css";
 
@@ -14,6 +13,11 @@ const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
 });
+
+export const metadata: Metadata = {
+  title: "Payroll & ERP Admin",
+  description: "Workforce, attendance, payroll and billing workspace.",
+};
 
 export default function RootLayout({
   children,

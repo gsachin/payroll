@@ -35,6 +35,12 @@ export const DEFAULT_POLICY_SNAPSHOT: PolicySnapshot = {
 
 export const GST_RATE_PERCENT = 18;
 
+/**
+ * R-06: advance recovery defaults to this share of gross pay per pay run;
+ * a policy version may configure 0-100 instead.
+ */
+export const DEFAULT_ADVANCE_RECOVERY_CAP_PERCENT = 25;
+
 const BIG_ZERO = BigInt(0);
 const BIG_TWO = BigInt(2);
 const BIG_HUNDRED = BigInt(100);
@@ -222,17 +228,40 @@ export type InvoiceResult = {
   readonly lines: readonly InvoiceLine[];
 };
 
-export function calculateInvoice(
+export type InvoiceLineDetail = {
+  readonly status: string;
+  readonly dayFraction: Rational;
+  readonly billRatePaise: number;
+  readonly allowancePaise: number;
+  readonly amountPaise: number;
+};
+
+export type InvoiceDetailedResult = {
+  readonly invoiceSubtotalPaise: number;
+  readonly cgstPaise: number;
+  readonly sgstPaise: number;
+  readonly igstPaise: number;
+  readonly invoiceTotalPaise: number;
+  readonly lines: readonly InvoiceLineDetail[];
+};
+
+/**
+ * The same totals as calculateInvoice, plus the per-day breakdown an invoice
+ * line needs (fraction, rate, allowance). The rate and the allowance always
+ * add up to the rate the amount was computed from, so the service can store
+ * the line exactly as it was priced.
+ */
+export function calculateInvoiceDetailed(
   input: InvoiceInput,
   policy: PolicySnapshot = DEFAULT_POLICY_SNAPSHOT,
-): InvoiceResult {
+): InvoiceDetailedResult {
   assertNonNegativeInteger(input.billRatePaise, "billRatePaise");
   const nightAllowance = input.nightAllowancePaise ?? 0;
   const otherAllowance = input.otherAllowancePaise ?? 0;
   assertNonNegativeInteger(nightAllowance, "nightAllowancePaise");
   assertNonNegativeInteger(otherAllowance, "otherAllowancePaise");
 
-  const lines: InvoiceLine[] = [];
+  const lines: InvoiceLineDetail[] = [];
   let subtotal = BIG_ZERO;
 
   for (const dayInput of input.days) {
@@ -251,10 +280,11 @@ export function calculateInvoice(
     assertNonNegativeInteger(dayOtherAllowance, "day.otherAllowancePaise");
 
     const isNightShift = day.isNightShift ?? input.nightShift ?? false;
-    let lineRate = billRate;
+    let allowancePaise = 0;
     if (input.allowancesBillable) {
-      lineRate += dayOtherAllowance + (isNightShift ? dayNightAllowance : 0);
+      allowancePaise = dayOtherAllowance + (isNightShift ? dayNightAllowance : 0);
     }
+    const lineRate = billRate + allowancePaise;
     assertNonNegativeInteger(lineRate, "invoiceLineRatePaise");
     const amountPaise = amountTimesFraction(
       lineRate,
@@ -262,7 +292,13 @@ export function calculateInvoice(
       "invoiceLineAmountPaise",
     );
     subtotal += BigInt(amountPaise);
-    lines.push({ status: day.status, amountPaise });
+    lines.push({
+      status: day.status,
+      dayFraction: fraction,
+      billRatePaise: billRate,
+      allowancePaise,
+      amountPaise,
+    });
   }
 
   let cgst = BIG_ZERO;
@@ -291,6 +327,59 @@ export function calculateInvoice(
     igstPaise: toSafeNumber(igst, "igstPaise"),
     invoiceTotalPaise: toSafeNumber(total, "invoiceTotalPaise"),
     lines,
+  };
+}
+
+export function calculateInvoice(
+  input: InvoiceInput,
+  policy: PolicySnapshot = DEFAULT_POLICY_SNAPSHOT,
+): InvoiceResult {
+  const detailed = calculateInvoiceDetailed(input, policy);
+  return {
+    invoiceSubtotalPaise: detailed.invoiceSubtotalPaise,
+    cgstPaise: detailed.cgstPaise,
+    sgstPaise: detailed.sgstPaise,
+    igstPaise: detailed.igstPaise,
+    invoiceTotalPaise: detailed.invoiceTotalPaise,
+    lines: detailed.lines.map((line) => ({
+      status: line.status,
+      amountPaise: line.amountPaise,
+    })),
+  };
+}
+
+export type TaxSplitResult = {
+  readonly cgstPaise: number;
+  readonly sgstPaise: number;
+  readonly igstPaise: number;
+};
+
+/**
+ * GST split of a taxable amount (credit notes and similar documents), using
+ * the same intra-state/inter-state rule as calculateInvoiceDetailed: CGST and
+ * SGST are rounded separately, once each, half-up; inter-state charges IGST.
+ */
+export function splitTaxOnTaxable(
+  taxablePaise: number,
+  intraState: boolean,
+): TaxSplitResult {
+  assertNonNegativeInteger(taxablePaise, "taxablePaise");
+  if (intraState) {
+    const gst = roundHalfUpRatio(
+      BigInt(taxablePaise) * BigInt(GST_SPLIT_PERCENT),
+      BIG_HUNDRED,
+    );
+    const amount = toSafeNumber(gst, "taxPaise");
+    return { cgstPaise: amount, sgstPaise: amount, igstPaise: 0 };
+  }
+  const igst = roundHalfUpRatio(
+    BigInt(taxablePaise) * BigInt(GST_RATE_PERCENT),
+    BIG_HUNDRED,
+  );
+  return {
+    cgstPaise: 0,
+    sgstPaise: 0,
+    igstPaise: toSafeNumber(igst, "taxPaise"),
   };
 }
 
@@ -460,4 +549,68 @@ export function assertWorkDateNotFuture(
       `Work date ${workDate} is in the future; IST today is ${today}`,
     );
   }
+}
+
+const RUPEE_AMOUNT_PATTERN = /^\d+(?:\.\d{1,2})?$/;
+const PAISE_PER_RUPEE = BigInt(100);
+
+/**
+ * Convert a decimal rupee string to an integer number of paise without
+ * floating-point arithmetic. Only whole rupees and up to two decimal places
+ * are accepted.
+ */
+export function rupeesToPaise(rupees: string): number {
+  const normalized = rupees.trim().replace(/,/g, "");
+  if (!RUPEE_AMOUNT_PATTERN.test(normalized)) {
+    throw new RangeError(`Invalid rupee amount: ${rupees}`);
+  }
+  const [wholePart, fractionPart = ""] = normalized.split(".");
+  const paise =
+    BigInt(wholePart) * PAISE_PER_RUPEE +
+    BigInt(`${fractionPart}00`.slice(0, 2));
+  if (paise > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError(`Rupee amount exceeds safe range: ${rupees}`);
+  }
+  return Number(paise);
+}
+
+/**
+ * Format an integer number of paise as an INR string with Indian digit
+ * grouping.
+ */
+export function formatPaiseInr(paise: number): string {
+  if (!Number.isSafeInteger(paise)) {
+    throw new RangeError("Paise amount must be a safe integer.");
+  }
+  const negative = paise < 0;
+  const absolute = BigInt(negative ? -paise : paise);
+  const whole = absolute / PAISE_PER_RUPEE;
+  const fraction = absolute % PAISE_PER_RUPEE;
+  const digits = whole.toString();
+  const lastThree = digits.slice(-3);
+  const leading = digits.slice(0, -3);
+  const groupedLeading = leading.replace(/\B(?=(\d{2})+(?!\d))/g, ",");
+  const grouped =
+    leading.length > 0 ? `${groupedLeading},${lastThree}` : lastThree;
+  const fractionText =
+    fraction > BigInt(0)
+      ? `.${fraction.toString().padStart(2, "0")}`
+      : "";
+  return `${negative ? "-" : ""}₹${grouped}${fractionText}`;
+}
+
+/**
+ * Render integer paise as an editable rupee string with two decimal digits.
+ */
+export function paiseToRupeesInput(paise: number): string {
+  if (!Number.isSafeInteger(paise)) {
+    throw new RangeError("Paise amount must be a safe integer.");
+  }
+  const negative = paise < 0;
+  const absolute = BigInt(negative ? -paise : paise);
+  const whole = absolute / PAISE_PER_RUPEE;
+  const fraction = absolute % PAISE_PER_RUPEE;
+  return `${negative ? "-" : ""}${whole.toString()}.${fraction
+    .toString()
+    .padStart(2, "0")}`;
 }

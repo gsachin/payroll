@@ -3,7 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import type {  AttendanceStatus  } from "@/generated/prisma/enums";
+type AttendanceStatus =
+  | "PRESENT"
+  | "ABSENT"
+  | "HALF_DAY"
+  | "LEAVE"
+  | "WORK_FROM_HOME"
+  | "HOLIDAY";
 import { Button } from "@/components/ui/Button";
 
 type SuperAdminDashboardReportsProps = {
@@ -370,7 +376,7 @@ export function SuperAdminDashboardReports({
 
       <div className="grid gap-4 xl:grid-cols-2">
         <article className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-card">
-          <PanelHeading title="Recent Invoices" href="/dashboard/invoices" />
+          <PanelHeading title="Recent Invoices" href="/invoices" />
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[620px] text-left text-xs">
               <thead className="text-[11px] text-slate-500">
