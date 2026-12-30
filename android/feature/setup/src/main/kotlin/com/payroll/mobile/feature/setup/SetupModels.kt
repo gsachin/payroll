@@ -110,7 +110,8 @@ data class SetupAccess(
                 capabilities = capabilities,
                 readOnly = role == "VIEWER" || !canManage,
                 canWrite = canManage && role != "VIEWER",
-                canViewPeople = "people.view" in capabilities,
+                canViewPeople = "people.view" in capabilities &&
+                    role in setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER"),
                 canManagePeople = canManage && "people.view" in capabilities,
                 canArchiveDelete = canManage && "accounts.archive_delete" in capabilities,
             )

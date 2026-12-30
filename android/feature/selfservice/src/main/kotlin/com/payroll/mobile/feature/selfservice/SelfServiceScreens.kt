@@ -52,7 +52,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollDateField
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
+import com.payroll.mobile.designsystem.PayrollTopAction
+import com.payroll.mobile.designsystem.PayrollTopBar
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
 import com.payroll.mobile.network.generated.Me
@@ -129,7 +133,7 @@ private fun sectionForTool(toolId: String?): SelfServiceSection = when (toolId) 
 }
 
 @Composable
-private fun SelfServiceShell(
+fun SelfServiceShell(
     state: SelfServiceUiState,
     viewModel: SelfServiceViewModel,
     user: Me?,
@@ -143,88 +147,17 @@ private fun SelfServiceShell(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(strings.back, role = Role.Button),
-                ) {
-                    Text(strings.back)
-                }
-                Text(
-                    text = titleForSection(
-                        state.section,
-                        strings,
-                        state.access.canApprove,
-                    ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .payrollTalkBack(
-                            titleForSection(
-                                state.section,
-                                strings,
-                                state.access.canApprove,
-                            ),
-                            heading = true,
-                        ),
-                )
-                OutlinedButton(
-                    onClick = viewModel::toggleAmounts,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(
-                            if (state.amountsVisible) {
-                                strings.hideAmounts
-                            } else {
-                                strings.showAmounts
-                            },
-                            role = Role.Button,
-                        ),
-                ) {
-                    Text(
-                        if (state.amountsVisible) {
-                            strings.hideAmounts
-                        } else {
-                            strings.showAmounts
-                        },
+            PayrollTopBar(
+                title = titleForSection(state.section, strings, state.access.canApprove),
+                onBack = onBack,
+                backLabel = strings.back,
+                actions = {
+                    PayrollTopAction(
+                        label = if (state.amountsVisible) strings.hideAmounts else strings.showAmounts,
+                        onClick = viewModel::toggleAmounts,
                     )
-                }
-            }
-            if (state.access.canSelfService) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    OutlinedButton(
-                        onClick = onOpenPayslip,
-                        modifier = Modifier
-                            .payrollButtonTarget()
-                            .payrollTalkBack(strings.myPayslip, role = Role.Button),
-                    ) {
-                        Text(strings.myPayslip)
-                    }
-                    OutlinedButton(
-                        onClick = onOpenAdvances,
-                        modifier = Modifier
-                            .payrollButtonTarget()
-                            .payrollTalkBack(strings.myAdvances, role = Role.Button),
-                    ) {
-                        Text(strings.myAdvances)
-                    }
-                }
-            }
+                },
+            )
             SelfServiceTabs(
                 state = state,
                 onOpenSection = viewModel::openSection,
@@ -538,7 +471,7 @@ private fun MyAttendanceScreen(
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 OutlinedTextField(
-                    value = state.month,
+                    value = PayrollDates.formatMonth(state.month),
                     onValueChange = onMonthChange,
                     label = { Text(LocalPayrollStrings.current.monthLabel) },
                     singleLine = true,
@@ -572,7 +505,7 @@ private fun MyAttendanceScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(text = day.workDate, fontWeight = FontWeight.SemiBold)
+                        Text(text = PayrollDates.format(day.workDate), fontWeight = FontWeight.SemiBold)
                         Text(
                             text = "${LocalPayrollStrings.current.statusLabel}: " +
                                 attendanceStatusLabel(day.status, LocalPayrollStrings.current),
@@ -654,24 +587,20 @@ private fun ApplyLeaveScreen(
             )
             FieldError(form.errorFor("leaveTypeId"))
         }
-        OutlinedTextField(
-            value = form.fromDate,
-            onValueChange = { onFieldChange("fromDate", it) },
-            label = { Text(LocalPayrollStrings.current.fromDate) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+        PayrollDateField(
+            label = LocalPayrollStrings.current.fromDate,
+            isoValue = form.fromDate,
+            onIsoChange = { onFieldChange("fromDate", it) },
+            error = form.errorFor("fromDate"),
+            modifier = Modifier.fillMaxWidth(),
         )
         FieldError(form.errorFor("fromDate"))
-        OutlinedTextField(
-            value = form.toDate,
-            onValueChange = { onFieldChange("toDate", it) },
-            label = { Text(LocalPayrollStrings.current.toDate) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+        PayrollDateField(
+            label = LocalPayrollStrings.current.toDate,
+            isoValue = form.toDate,
+            onIsoChange = { onFieldChange("toDate", it) },
+            error = form.errorFor("toDate"),
+            modifier = Modifier.fillMaxWidth(),
         )
         FieldError(form.errorFor("toDate"))
         OutlinedTextField(
@@ -778,14 +707,12 @@ private fun ClaimExpenseScreen(
                 .heightIn(min = 48.dp),
         )
         FieldError(form.errorFor("amount"))
-        OutlinedTextField(
-            value = form.expenseDate,
-            onValueChange = { viewModel.updateExpenseField("expenseDate", it) },
-            label = { Text(LocalPayrollStrings.current.expenseDate) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+        PayrollDateField(
+            label = LocalPayrollStrings.current.expenseDate,
+            isoValue = form.expenseDate,
+            onIsoChange = { viewModel.updateExpenseField("expenseDate", it) },
+            error = form.errorFor("expenseDate"),
+            modifier = Modifier.fillMaxWidth(),
         )
         FieldError(form.errorFor("expenseDate"))
         ChoiceRow(
@@ -945,14 +872,12 @@ private fun PayQuestionScreen(
             onSelect = { onFieldChange("category", it) },
         )
         FieldError(form.errorFor("category"))
-        OutlinedTextField(
-            value = form.workDate,
-            onValueChange = { onFieldChange("workDate", it) },
-            label = { Text(LocalPayrollStrings.current.dayInQuestion) },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+        PayrollDateField(
+            label = LocalPayrollStrings.current.dayInQuestion,
+            isoValue = form.workDate,
+            onIsoChange = { onFieldChange("workDate", it) },
+            error = form.errorFor("workDate"),
+            modifier = Modifier.fillMaxWidth(),
         )
         FieldError(form.errorFor("workDate"))
         OutlinedTextField(
@@ -1049,7 +974,7 @@ private fun TimesheetScreen(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "${LocalPayrollStrings.current.weekOfPrefix} ${matching.weekStart}",
+                        text = "${LocalPayrollStrings.current.weekOfPrefix} ${PayrollDates.format(matching.weekStart)}",
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
@@ -1070,15 +995,13 @@ private fun TimesheetScreen(
                 }
             }
         }
-        OutlinedTextField(
-            value = form.weekStart,
-            onValueChange = viewModel::updateTimesheetWeekStart,
-            label = { Text(LocalPayrollStrings.current.weekStarting) },
-            singleLine = true,
+        PayrollDateField(
+            label = LocalPayrollStrings.current.weekStarting,
+            isoValue = form.weekStart,
+            onIsoChange = viewModel::updateTimesheetWeekStart,
             enabled = !locked,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+            error = form.errorFor("weekStart"),
+            modifier = Modifier.fillMaxWidth(),
         )
         FieldError(form.errorFor("weekStart"))
         if (form.days.isEmpty()) {
@@ -1093,7 +1016,7 @@ private fun TimesheetScreen(
                         modifier = Modifier.padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
-                        Text(text = day.workDate, fontWeight = FontWeight.SemiBold)
+                        Text(text = PayrollDates.format(day.workDate), fontWeight = FontWeight.SemiBold)
                         ChoiceRow(
                             label = LocalPayrollStrings.current.statusLabel,
                             options = TIMESHEET_DAY_STATUSES.map {
@@ -1428,10 +1351,10 @@ private fun RequestDetailScreen(
                     style = MaterialTheme.typography.bodySmall,
                 )
                 request.details.forEach { (key, value) ->
-                    val display = if (key.endsWith("Paise")) {
-                        value.toLongOrNull()?.let { state.amountText(it) } ?: value
-                    } else {
-                        value
+                    val display = when {
+                        key.endsWith("Paise") -> value.toLongOrNull()?.let { state.amountText(it) } ?: value
+                        key in DATE_DETAIL_KEYS -> PayrollDates.format(value)
+                        else -> formatDetailDateTokens(value)
                     }
                     Text(
                         text = "${detailLabel(key, LocalPayrollStrings.current)}: $display",
@@ -1476,7 +1399,7 @@ private fun RequestDetailScreen(
                         Text(text = message.body)
                         if (message.createdAt.isNotBlank()) {
                             Text(
-                                text = message.createdAt,
+                                text = PayrollDates.format(message.createdAt.take(10)),
                                 style = MaterialTheme.typography.bodySmall,
                             )
                         }
@@ -1580,6 +1503,22 @@ private fun RequestDetailScreen(
         }
     }
 }
+
+private val DATE_DETAIL_KEYS = setOf(
+    "fromDate",
+    "toDate",
+    "expenseDate",
+    "workDate",
+    "weekStart",
+    "lastWorkingDate",
+    "paidOn",
+    "givenOn",
+)
+
+private fun formatDetailDateTokens(value: String): String =
+    Regex("\\b\\d{4}-\\d{2}-\\d{2}\\b").replace(value) { match ->
+        PayrollDates.format(match.value)
+    }
 
 private fun detailLabel(key: String, strings: PayrollStrings): String = when (key) {
     "leaveTypeId" -> strings.leaveType

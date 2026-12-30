@@ -5,12 +5,14 @@ import com.payroll.mobile.network.generated.Capabilities
 data class CapabilityManifest(
     val capabilities: Set<String>,
     val gatedActions: Set<String>,
+    val role: String? = null,
 ) {
     companion object {
-        fun from(capabilities: Capabilities): CapabilityManifest =
+        fun from(capabilities: Capabilities, role: String? = null): CapabilityManifest =
             CapabilityManifest(
                 capabilities = capabilities.capabilities.toSet(),
                 gatedActions = capabilities.gatedActions.toSet(),
+                role = role,
             )
     }
 }
@@ -24,6 +26,8 @@ data class ToolDefinition(
     val capability: String? = null,
     val gatedAction: String? = null,
     val requiresStepUp: Boolean = false,
+    val capabilitiesAny: List<String> = emptyList(),
+    val allowedRoles: Set<String>? = null,
 )
 
 data class ToolGroup(
@@ -62,6 +66,7 @@ object ChatToolCatalog {
             intent = "overview",
             keywords = listOf("business overview", "overview", "dashboard", "today"),
             capability = "overview.view",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "VIEWER"),
         ),
         ToolDefinition(
             id = "find_person",
@@ -70,6 +75,7 @@ object ChatToolCatalog {
             intent = "find_person",
             keywords = listOf("find a person", "find person", "find", "search", "profile"),
             capability = "people.view",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER"),
         ),
         ToolDefinition(
             id = "add_person",
@@ -78,6 +84,7 @@ object ChatToolCatalog {
             intent = "add_person",
             keywords = listOf("add a person", "add person", "new person"),
             capability = "admin.org",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "people_setup",
@@ -86,6 +93,7 @@ object ChatToolCatalog {
             intent = "people_setup",
             keywords = listOf("clients and projects", "clients", "projects", "job roles", "roles"),
             capability = "admin.org",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "import_people",
@@ -94,6 +102,7 @@ object ChatToolCatalog {
             intent = "import_people",
             keywords = listOf("import spreadsheet", "import", "spreadsheet", "upload", "excel"),
             capability = "admin.org",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "organisation",
@@ -102,6 +111,7 @@ object ChatToolCatalog {
             intent = "organisation",
             keywords = listOf("organisation", "organization", "company"),
             capability = "admin.org",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "mark_attendance",
@@ -110,6 +120,7 @@ object ChatToolCatalog {
             intent = "mark_attendance",
             keywords = listOf("mark attendance", "mark", "attendance", "present"),
             capability = "attendance.mark",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR"),
         ),
         ToolDefinition(
             id = "attendance_report",
@@ -118,6 +129,8 @@ object ChatToolCatalog {
             intent = "attendance_report",
             keywords = listOf("attendance report", "attendance file"),
             capability = "attendance.mark",
+            capabilitiesAny = listOf("attendance.mark", "overview.view"),
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER"),
         ),
         ToolDefinition(
             id = "correct_day",
@@ -126,6 +139,7 @@ object ChatToolCatalog {
             intent = "correct_day",
             keywords = listOf("correct a day", "correct attendance", "fix attendance"),
             capability = "attendance.correct_pre_lock",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR"),
         ),
         ToolDefinition(
             id = "correct_locked_day",
@@ -135,6 +149,7 @@ object ChatToolCatalog {
             keywords = listOf("correct locked day", "locked day"),
             capability = "attendance.correct_post_lock",
             requiresStepUp = true,
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "approve_requests",
@@ -143,6 +158,7 @@ object ChatToolCatalog {
             intent = "approve_requests",
             keywords = listOf("approve requests", "approve", "approvals", "requests"),
             capability = "requests.approve",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR"),
         ),
         ToolDefinition(
             id = "payroll_summary",
@@ -151,6 +167,16 @@ object ChatToolCatalog {
             intent = "payroll_summary",
             keywords = listOf("payroll summary", "payroll", "salaries"),
             capability = "payroll.view",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER"),
+        ),
+        ToolDefinition(
+            id = "my_payslip",
+            title = "My payslip",
+            group = "Pay",
+            intent = "my_payslip",
+            keywords = listOf("my payslip", "payslip", "salary slip"),
+            capability = "payroll.view",
+            allowedRoles = setOf("EMPLOYEE"),
         ),
         ToolDefinition(
             id = "mark_salary_paid",
@@ -166,8 +192,18 @@ object ChatToolCatalog {
             title = "Advances",
             group = "Pay",
             intent = "advances",
-            keywords = listOf("my advances", "advance balance", "advances"),
+            keywords = listOf("advance balance", "advances"),
             capability = "advances.manage",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
+        ),
+        ToolDefinition(
+            id = "my_advances",
+            title = "My advances",
+            group = "Pay",
+            intent = "my_advances",
+            keywords = listOf("my advances", "my advance"),
+            capability = "advances.manage",
+            allowedRoles = setOf("EMPLOYEE"),
         ),
         ToolDefinition(
             id = "invoices",
@@ -176,6 +212,7 @@ object ChatToolCatalog {
             intent = "invoices",
             keywords = listOf("invoices", "invoice list"),
             capability = "invoices.view",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER"),
         ),
         ToolDefinition(
             id = "create_invoice",
@@ -202,6 +239,7 @@ object ChatToolCatalog {
             intent = "settlement",
             keywords = listOf("settlement", "final settlement"),
             capability = "settlement.exit",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "archive_user",
@@ -219,6 +257,7 @@ object ChatToolCatalog {
             intent = "apply_leave",
             keywords = listOf("apply for leave", "leave"),
             capability = "requests.self_service",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "EMPLOYEE"),
         ),
         ToolDefinition(
             id = "claim_expense",
@@ -227,6 +266,7 @@ object ChatToolCatalog {
             intent = "claim_expense",
             keywords = listOf("claim expense", "expense"),
             capability = "requests.self_service",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "EMPLOYEE"),
         ),
         ToolDefinition(
             id = "pay_question",
@@ -235,6 +275,7 @@ object ChatToolCatalog {
             intent = "pay_question",
             keywords = listOf("pay question", "question my pay"),
             capability = "requests.self_service",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "EMPLOYEE"),
         ),
         ToolDefinition(
             id = "ask_admin",
@@ -243,6 +284,7 @@ object ChatToolCatalog {
             intent = "ask_admin",
             keywords = listOf("ask payroll admin", "ask admin", "message admin"),
             capability = "requests.self_service",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "EMPLOYEE"),
         ),
         ToolDefinition(
             id = "send_timesheet",
@@ -251,6 +293,7 @@ object ChatToolCatalog {
             intent = "send_timesheet",
             keywords = listOf("send timesheet", "timesheet"),
             capability = "requests.self_service",
+            allowedRoles = setOf("EMPLOYEE"),
         ),
         ToolDefinition(
             id = "my_details",
@@ -259,6 +302,7 @@ object ChatToolCatalog {
             intent = "my_details",
             keywords = listOf("my details", "details"),
             capability = "requests.self_service",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "EMPLOYEE"),
         ),
         ToolDefinition(
             id = "my_attendance",
@@ -267,6 +311,7 @@ object ChatToolCatalog {
             intent = "my_attendance",
             keywords = listOf("my attendance", "check my days"),
             capability = "requests.self_service",
+            allowedRoles = setOf("EMPLOYEE"),
         ),
         ToolDefinition(
             id = "files",
@@ -283,6 +328,7 @@ object ChatToolCatalog {
             intent = "policy",
             keywords = listOf("policy", "rules"),
             capability = "policy.configure",
+            allowedRoles = setOf("SUPER_ADMIN", "ADMIN"),
         ),
         ToolDefinition(
             id = "give_advance",
@@ -499,9 +545,17 @@ class CapabilityRouter(
         }
     }
 
-    private fun isAllowed(tool: ToolDefinition, manifest: CapabilityManifest): Boolean =
-        (tool.capability != null && tool.capability in manifest.capabilities) ||
-            (tool.gatedAction != null && tool.gatedAction in manifest.gatedActions)
+    private fun isAllowed(tool: ToolDefinition, manifest: CapabilityManifest): Boolean {
+        val roleAllowed = manifest.role == null ||
+            tool.allowedRoles == null ||
+            manifest.role in tool.allowedRoles
+        val capabilityAllowed =
+            (tool.capability != null && tool.capability in manifest.capabilities) ||
+                tool.capabilitiesAny.any { it in manifest.capabilities }
+        val gatedAllowed =
+            tool.gatedAction != null && tool.gatedAction in manifest.gatedActions
+        return roleAllowed && (capabilityAllowed || gatedAllowed)
+    }
 
     companion object {
         const val UNKNOWN_INTENT_MESSAGE =

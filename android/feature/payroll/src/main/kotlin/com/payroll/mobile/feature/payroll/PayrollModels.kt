@@ -19,7 +19,10 @@ data class PayrollAccess(
         role in setOf("SUPER_ADMIN", "ADMIN", "SUPERVISOR", "VIEWER") &&
             "payroll.view" in capabilities
 
-    val canViewOwnPayslips: Boolean = "payroll.view" in capabilities
+    val canViewPayRuns: Boolean = isAdmin && "payroll.view" in capabilities
+
+    val canViewOwnPayslips: Boolean =
+        role == "EMPLOYEE" && "payroll.view" in capabilities
 
     val canManagePayroll: Boolean = isAdmin && "payroll.mark_paid" in capabilities
 
@@ -29,7 +32,8 @@ data class PayrollAccess(
 
     val canManageAdvances: Boolean = canGiveAdvance
 
-    val canViewOwnAdvances: Boolean = "advances.manage" in capabilities
+    val canViewOwnAdvances: Boolean =
+        role == "EMPLOYEE" && "advances.manage" in capabilities
 
     val canManageSettlement: Boolean = isAdmin && "settlement.exit" in capabilities
 
@@ -40,10 +44,12 @@ data class PayrollAccess(
             !(canManagePayroll || canGiveAdvance || canManageSettlement)
 
     fun canOpenTool(toolId: String): Boolean = when (toolId) {
-        "payroll_summary" -> canViewPayroll || canViewOwnPayslips
+        "payroll_summary" -> canViewPayroll
         "mark_salary_paid" -> canMarkPaid
         "give_advance" -> canGiveAdvance
-        "advances" -> canGiveAdvance || canViewOwnAdvances
+        "advances" -> canGiveAdvance
+        "my_payslip" -> canViewOwnPayslips
+        "my_advances" -> canViewOwnAdvances
         "settlement",
         "exit_person",
         "finalise_settlement",

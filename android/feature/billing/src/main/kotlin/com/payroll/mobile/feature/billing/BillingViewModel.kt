@@ -12,6 +12,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import java.time.LocalDate
 import java.time.YearMonth
+import com.payroll.mobile.designsystem.PayrollDates
 
 private val MONTH_PATTERN = Regex("^\\d{4}-(0[1-9]|1[0-2])$")
 private val DATE_PATTERN = Regex("^\\d{4}-\\d{2}-\\d{2}$")
@@ -26,7 +27,7 @@ class BillingViewModel(
     private val _uiState = MutableStateFlow(
         BillingUiState(
             access = access,
-            invoiceForm = InvoiceFormState(month = monthProvider()),
+            invoiceForm = InvoiceFormState(month = PayrollDates.formatMonth(monthProvider())),
             paymentForm = PaymentFormState(receivedOn = todayProvider()),
         ),
     )
@@ -181,8 +182,9 @@ class BillingViewModel(
         val form = current.invoiceForm
         val errors = mutableMapOf<String, String>()
         if (form.projectId.isBlank()) errors["projectId"] = "Select a project."
-        if (!MONTH_PATTERN.matches(form.month.trim())) {
-            errors["month"] = "Use the month format YYYY-MM."
+        val isoMonth = PayrollDates.toIsoMonth(form.month)
+        if (isoMonth == null) {
+            errors["month"] = "Choose a month like Dec 2026."
         }
         if (form.kind !in INVOICE_KINDS) errors["kind"] = "Select an invoice kind."
         if (errors.isNotEmpty()) {
@@ -212,7 +214,7 @@ class BillingViewModel(
             try {
                 val preview = repository.previewInvoice(
                     projectId = form.projectId.trim(),
-                    month = form.month.trim(),
+                    month = PayrollDates.toIsoMonth(form.month) ?: form.month.trim(),
                     kind = form.kind,
                 )
                 _uiState.value = _uiState.value.copy(
@@ -260,7 +262,7 @@ class BillingViewModel(
             try {
                 val created = repository.createInvoice(
                     projectId = form.projectId.trim(),
-                    month = form.month.trim(),
+                    month = PayrollDates.toIsoMonth(form.month) ?: form.month.trim(),
                     kind = form.kind,
                     pin = pin,
                 )
@@ -478,8 +480,9 @@ class BillingViewModel(
         if (amountPaise == null || amountPaise <= 0L) {
             errors["amount"] = "Enter a positive amount."
         }
-        if (!DATE_PATTERN.matches(form.receivedOn.trim())) {
-            errors["receivedOn"] = "Use the date format YYYY-MM-DD."
+        val receivedOn = PayrollDates.toIso(form.receivedOn)
+        if (receivedOn == null) {
+            errors["receivedOn"] = "Choose a valid date like 25 Dec 2026."
         }
         if (form.method !in PAYMENT_METHODS) {
             errors["method"] = "Select a payment method."
@@ -510,7 +513,7 @@ class BillingViewModel(
                 val payment = repository.recordPayment(
                     invoiceId = form.invoiceId.trim(),
                     amountPaise = amountPaise!!,
-                    receivedOn = form.receivedOn.trim(),
+                    receivedOn = receivedOn ?: "",
                     method = form.method,
                     reference = reference,
                     pin = pin,

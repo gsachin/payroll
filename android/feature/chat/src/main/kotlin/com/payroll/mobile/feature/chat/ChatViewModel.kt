@@ -12,10 +12,31 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
+data class ChatCardRow(
+    val label: String,
+    val value: String,
+    val masked: Boolean = false,
+)
+
+data class ChatCardView(
+    val title: String,
+    val rows: List<ChatCardRow> = emptyList(),
+    val note: String? = null,
+)
+
+data class ChatFileView(
+    val name: String,
+    val meta: String,
+)
+
 data class ChatMessage(
     val id: Long,
     val fromUser: Boolean,
     val text: String,
+    val card: ChatCardView? = null,
+    val file: ChatFileView? = null,
+    val actionLabel: String? = null,
+    val statusNote: String? = null,
     val result: PendingAction? = null,
 )
 
@@ -31,6 +52,7 @@ data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val input: String = "",
     val toolSheetOpen: Boolean = false,
+    val amountsVisible: Boolean = false,
     val pending: PendingAction? = null,
     val stepUp: StepUpUiState = StepUpUiState(),
 )
@@ -72,6 +94,8 @@ class ChatViewModel(
     private val threadId: String,
     sharedDevice: Boolean,
     private val router: CapabilityRouter = CapabilityRouter(),
+    private val role: String? = null,
+    biometricGateway: BiometricStepUpGateway? = null,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -82,6 +106,7 @@ class ChatViewModel(
     private val stepUpController = StepUpController(
         sharedDevice = sharedDevice,
         gateway = NetworkStepUpGateway(repository),
+        biometricGateway = biometricGateway,
     )
     private var nextMessageId = 1L
 
@@ -99,13 +124,13 @@ class ChatViewModel(
             )
             try {
                 val response = repository.capabilities()
-                val manifest = CapabilityManifest.from(response)
+                val manifest = CapabilityManifest.from(response, role)
                 val tools = router.visibleTools(manifest)
                 val welcome = if (_uiState.value.messages.isEmpty()) {
                     listOf(
                         newMessage(
                             fromUser = false,
-                            text = "Choose a task below or type what you need. Use + to see every tool.",
+                            text = "Hello. Tap + to see your tools, or type a task.",
                         ),
                     )
                 } else {
@@ -138,6 +163,10 @@ class ChatViewModel(
 
     fun updateInput(value: String) {
         _uiState.value = _uiState.value.copy(input = value)
+    }
+
+    fun toggleAmounts() {
+        _uiState.value = _uiState.value.copy(amountsVisible = !_uiState.value.amountsVisible)
     }
 
     fun setToolSheetOpen(open: Boolean) {
@@ -247,6 +276,22 @@ class ChatViewModel(
     fun submitPin() {
         viewModelScope.launch {
             val grant = stepUpController.submitPin()
+            val currentPending = _uiState.value.pending
+            if (grant != null && currentPending != null) {
+                val updated = pendingStore.attachGrant(threadId, grant.grant)
+                _uiState.value = _uiState.value.copy(
+                    pending = updated,
+                    stepUp = stepUpController.state.value,
+                )
+            } else {
+                _uiState.value = _uiState.value.copy(stepUp = stepUpController.state.value)
+            }
+        }
+    }
+
+    fun submitBiometric() {
+        viewModelScope.launch {
+            val grant = stepUpController.submitBiometric()
             val currentPending = _uiState.value.pending
             if (grant != null && currentPending != null) {
                 val updated = pendingStore.attachGrant(threadId, grant.grant)
@@ -393,6 +438,8 @@ class ChatViewModelFactory(
     private val pendingStore: PendingActionStore,
     private val threadId: String,
     private val sharedDevice: Boolean,
+    private val role: String? = null,
+    private val biometricGateway: BiometricStepUpGateway? = null,
 ) : ViewModelProvider.Factory {
     @Suppress("UNCHECKED_CAST")
     override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -402,6 +449,8 @@ class ChatViewModelFactory(
                 pendingStore = pendingStore,
                 threadId = threadId,
                 sharedDevice = sharedDevice,
+                role = role,
+                biometricGateway = biometricGateway,
             ) as T
         }
         throw IllegalArgumentException("Unknown ViewModel: ${modelClass.name}")

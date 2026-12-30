@@ -37,6 +37,12 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.AppLanguage
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollCard
+import com.payroll.mobile.designsystem.PayrollPalette
+import com.payroll.mobile.designsystem.PayrollPillButton
+import com.payroll.mobile.designsystem.PayrollTopBar
+import com.payroll.mobile.designsystem.payrollRoleLabel
+import com.payroll.mobile.network.generated.Me
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
@@ -47,6 +53,8 @@ fun SettingsRoute(
     onBack: () -> Unit,
     onSignOut: () -> Unit,
     policyVersion: String? = null,
+    user: Me? = null,
+    showBack: Boolean = true,
     onLanguageSaved: (AppLanguage) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
@@ -58,6 +66,8 @@ fun SettingsRoute(
         state = state,
         strings = strings,
         policyVersion = policyVersion,
+        user = user,
+        showBack = showBack,
         onBack = onBack,
         onLanguageSelect = viewModel::selectLanguage,
         onTogglePush = viewModel::togglePush,
@@ -83,6 +93,8 @@ fun SettingsScreen(
     state: SettingsUiState,
     strings: PayrollStrings,
     policyVersion: String?,
+    user: Me? = null,
+    showBack: Boolean = true,
     onBack: () -> Unit,
     onLanguageSelect: (AppLanguage) -> Unit,
     onTogglePush: (Boolean) -> Unit,
@@ -106,30 +118,11 @@ fun SettingsScreen(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(strings.back, role = Role.Button),
-                ) {
-                    Text(strings.back)
-                }
-                Text(
-                    text = strings.settingsTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .payrollTalkBack(strings.settingsTitle, heading = true),
-                )
-            }
+            PayrollTopBar(
+                title = if (showBack) strings.settingsTitle else strings.meTab,
+                onBack = if (showBack) onBack else null,
+                backLabel = strings.back,
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -137,6 +130,27 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                if (user != null) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = user.fullName,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = PayrollPalette.TextPrimary,
+                        modifier = Modifier.payrollTalkBack(user.fullName, heading = true),
+                    )
+                    Text(
+                        text = "${payrollRoleLabel(user.role)} · ${user.orgName}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = PayrollPalette.TextMuted,
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    PayrollPillButton(
+                        label = strings.signOut,
+                        onClick = onSignOut,
+                        outlined = true,
+                    )
+                }
                 if (state.errorMessage != null) {
                     MessageBanner(
                         message = state.errorMessage,

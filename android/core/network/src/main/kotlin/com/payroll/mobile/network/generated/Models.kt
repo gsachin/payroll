@@ -163,6 +163,19 @@ data class ChallengeReq(
     val resourceId: String? = null
 )
 @Serializable
+data class Change(
+    @SerialName("actorName")
+    val actorName: String,
+    @SerialName("reason")
+    val reason: String,
+    @SerialName("oldValues")
+    val oldValues: JsonObject,
+    @SerialName("newValues")
+    val newValues: JsonObject,
+    @SerialName("createdAt")
+    val createdAt: String
+)
+@Serializable
 data class Client(
     @SerialName("id")
     val id: String? = null,
@@ -195,6 +208,26 @@ data class Client(
 data class CommentReq(
     @SerialName("body")
     val body: String
+)
+@Serializable
+data class CorrectReq(
+    @SerialName("status")
+    val status: String,
+    @SerialName("isNightShift")
+    val isNightShift: Boolean,
+    @SerialName("reason")
+    val reason: String,
+    @SerialName("version")
+    val version: Int
+)
+@Serializable
+data class CorrectResult(
+    @SerialName("day")
+    val day: AttendanceDay,
+    @SerialName("payEffect")
+    val payEffect: String,
+    @SerialName("billEffect")
+    val billEffect: String
 )
 @Serializable
 data class DecisionReq(
@@ -240,6 +273,13 @@ data class ExitReq(
     val reason: String,
     @SerialName("note")
     val note: String? = null
+)
+@Serializable
+data class ExportReq(
+    @SerialName("month")
+    val month: String,
+    @SerialName("projectId")
+    val projectId: String? = null
 )
 @Serializable
 data class FieldError(
@@ -523,6 +563,23 @@ data class Org(
     val version: Int
 )
 @Serializable
+data class Overview(
+    @SerialName("date")
+    val date: String,
+    @SerialName("headcount")
+    val headcount: Int,
+    @SerialName("presentToday")
+    val presentToday: Int,
+    @SerialName("unmarkedToday")
+    val unmarkedToday: Int,
+    @SerialName("activeProjects")
+    val activeProjects: Int,
+    @SerialName("invoicedThisMonthPaise")
+    val invoicedThisMonthPaise: Long,
+    @SerialName("waitingRequests")
+    val waitingRequests: Int
+)
+@Serializable
 data class PasswordReq(
     @SerialName("currentPassword")
     val currentPassword: String,
@@ -785,6 +842,29 @@ data class Rejected(
     val message: String,
     @SerialName("current")
     val current: RosterRow? = null
+)
+@Serializable
+data class ReportRow(
+    @SerialName("employeeId")
+    val employeeId: String,
+    @SerialName("name")
+    val name: String,
+    @SerialName("present")
+    val present: Int,
+    @SerialName("halfDay")
+    val halfDay: Int,
+    @SerialName("wfh")
+    val wfh: Int,
+    @SerialName("leave")
+    val leave: Int,
+    @SerialName("absent")
+    val absent: Int,
+    @SerialName("holiday")
+    val holiday: Int,
+    @SerialName("weeklyOff")
+    val weeklyOff: Int,
+    @SerialName("unmarked")
+    val unmarked: Int
 )
 @Serializable
 data class Request(

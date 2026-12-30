@@ -40,7 +40,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollDateField
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
+import com.payroll.mobile.designsystem.PayrollTopAction
+import com.payroll.mobile.designsystem.PayrollTopBar
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
 
@@ -62,6 +66,16 @@ fun PayrollRoute(
             } else {
                 PayrollSection.MY_ADVANCES
             }
+            "my_payslip",
+            "payslips",
+            "payslip",
+            -> PayrollSection.MY_PAYSLIP
+            "my_advances",
+            "my_advance",
+            -> PayrollSection.MY_ADVANCES
+            "pay_run",
+            "payroll_run",
+            -> PayrollSection.PAY_RUN
             "settlement",
             "exit_person",
             "finalise_settlement",
@@ -75,7 +89,7 @@ fun PayrollRoute(
 }
 
 @Composable
-private fun PayrollShell(
+fun PayrollShell(
     state: PayrollUiState,
     viewModel: PayrollViewModel,
     onBack: () -> Unit,
@@ -86,41 +100,17 @@ private fun PayrollShell(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(strings.back, role = Role.Button),
-                ) {
-                    Text(strings.back)
-                }
-                Text(
-                    text = titleFor(state, strings),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .payrollTalkBack(titleFor(state, strings), heading = true),
-                )
-                OutlinedButton(
-                    onClick = viewModel::toggleAmounts,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(
-                            if (state.amountsVisible) strings.hideAmounts else strings.showAmounts,
-                            role = Role.Button,
-                        ),
-                ) {
-                    Text(if (state.amountsVisible) strings.hideAmounts else strings.showAmounts)
-                }
-            }
+            PayrollTopBar(
+                title = titleFor(state, strings),
+                onBack = onBack,
+                backLabel = strings.back,
+                actions = {
+                    PayrollTopAction(
+                        label = if (state.amountsVisible) strings.hideAmounts else strings.showAmounts,
+                        onClick = viewModel::toggleAmounts,
+                    )
+                },
+            )
             PayrollSectionTabs(state = state, onOpenSection = viewModel::openSection)
             PayrollStatusBanner(state = state)
             if (state.loading) {
@@ -202,7 +192,7 @@ private fun PayrollSectionTabs(
     val strings = LocalPayrollStrings.current
     val sections = buildList {
         if (state.access.canViewPayroll) add(PayrollSection.PAYROLL_SUMMARY to strings.summary)
-        if (state.access.canViewPayroll) add(PayrollSection.PAY_RUN to strings.payRun)
+        if (state.access.canViewPayRuns) add(PayrollSection.PAY_RUN to strings.payRun)
         if (state.access.canGiveAdvance) add(PayrollSection.GIVE_ADVANCE to strings.giveAdvance)
         if (state.access.canViewOwnAdvances) add(PayrollSection.MY_ADVANCES to strings.myAdvances)
         if (state.access.canViewOwnPayslips) add(PayrollSection.MY_PAYSLIP to strings.myPayslip)
@@ -341,7 +331,7 @@ private fun PayrollSummaryScreen(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
-                value = state.month,
+                value = PayrollDates.formatMonth(state.month),
                 onValueChange = onMonthChange,
                 label = { Text(strings.monthLabel) },
                 singleLine = true,
@@ -403,7 +393,7 @@ private fun PayLineCard(
             Text(text = "${strings.grossPrefix}: ${state.amountText(line.grossPaise)}")
             Text(text = "${strings.netPrefix}: ${state.amountText(line.netPaise)}")
             if (line.paidAt != null) {
-                Text(text = "${strings.paidAtPrefix}: ${line.paidAt}", style = MaterialTheme.typography.bodySmall)
+                Text(text = "${strings.paidAtPrefix}: ${line.paidAt?.let { PayrollDates.format(it.take(10)) }}", style = MaterialTheme.typography.bodySmall)
             }
             if (line.bankLast4 != null) {
                 Text(text = "${strings.bankAccountEndingPrefix} ${line.bankLast4}", style = MaterialTheme.typography.bodySmall)
@@ -449,23 +439,17 @@ private fun PayrollRunScreen(
         if (state.access.canManagePayroll) {
             Text(text = strings.draftPayRun, fontWeight = FontWeight.SemiBold)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = periodStart,
-                    onValueChange = { periodStart = it },
-                    label = { Text(strings.periodStart) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                PayrollDateField(
+                    label = strings.periodStart,
+                    isoValue = periodStart,
+                    onIsoChange = { periodStart = it },
+                    modifier = Modifier.weight(1f),
                 )
-                OutlinedTextField(
-                    value = periodEnd,
-                    onValueChange = { periodEnd = it },
-                    label = { Text(strings.periodEnd) },
-                    singleLine = true,
-                    modifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = 48.dp),
+                PayrollDateField(
+                    label = strings.periodEnd,
+                    isoValue = periodEnd,
+                    onIsoChange = { periodEnd = it },
+                    modifier = Modifier.weight(1f),
                 )
             }
             Button(
@@ -490,14 +474,14 @@ private fun PayrollRunScreen(
                         .heightIn(min = 48.dp),
                 ) {
                     Text(
-                        text = "${run.periodStart} to ${run.periodEnd} · ${run.status}",
+                        text = "${PayrollDates.format(run.periodStart)} to ${PayrollDates.format(run.periodEnd)} · ${run.status}",
                     )
                 }
             }
         }
         if (selected != null) {
             Text(
-                text = "${strings.summary}: ${selected.periodStart} – ${selected.periodEnd}",
+                text = "${strings.summary}: ${PayrollDates.format(selected.periodStart)} – ${PayrollDates.format(selected.periodEnd)}",
                 fontWeight = FontWeight.SemiBold,
             )
             Text(text = "${strings.statusLabel}: ${selected.status} · ${strings.versionLabel}: ${selected.version}")
@@ -614,16 +598,12 @@ private fun MarkPaidReviewScreen(
                 Text(text = "${strings.requestId}: ${form.requestId}", style = MaterialTheme.typography.bodySmall)
             }
         }
-        OutlinedTextField(
-            value = form.paidOn,
-            onValueChange = { onPayFieldChange("paidOn", it) },
-            label = { Text(strings.paidOn) },
-            isError = form.errorFor("paidOn") != null,
-            supportingText = form.errorFor("paidOn")?.let { error -> { Text(error) } },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+        PayrollDateField(
+            label = strings.paidOn,
+            isoValue = form.paidOn,
+            onIsoChange = { onPayFieldChange("paidOn", it) },
+            error = form.errorFor("paidOn"),
+            modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = form.reference,
@@ -711,17 +691,13 @@ private fun GiveAdvanceSheet(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
         )
-        OutlinedTextField(
-            value = form.givenOn,
-            onValueChange = { onFieldChange("givenOn", it) },
-            label = { Text(strings.givenOn) },
+        PayrollDateField(
+            label = strings.givenOn,
+            isoValue = form.givenOn,
+            onIsoChange = { onFieldChange("givenOn", it) },
             enabled = editable,
-            isError = form.errorFor("givenOn") != null,
-            supportingText = form.errorFor("givenOn")?.let { error -> { Text(error) } },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+            error = form.errorFor("givenOn"),
+            modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
             value = form.note,
@@ -853,7 +829,7 @@ private fun AdvanceList(state: PayrollUiState, advances: List<AdvanceView>) {
                 .padding(vertical = 4.dp),
         ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(text = "${strings.givenOnPrefix} ${advance.givenOn}", fontWeight = FontWeight.SemiBold)
+                Text(text = "${strings.givenOnPrefix} ${PayrollDates.format(advance.givenOn)}", fontWeight = FontWeight.SemiBold)
                 Text(text = "${strings.givenOnPrefix}: ${state.amountText(advance.givenPaise)}")
                 Text(text = "${strings.repaidLabel}: ${state.amountText(advance.repaidPaise)}")
                 Text(text = "${strings.outstandingLabel}: ${state.amountText(advance.outstandingPaise)}")
@@ -898,7 +874,7 @@ private fun MyPayslipScreen(
                     Text(text = "${strings.grossPrefix}: ${state.amountText(selected.grossPaise)}")
                     Text(text = "${strings.netPrefix}: ${state.amountText(selected.netPaise)}")
                     if (selected.paidAt != null) {
-                        Text(text = "${strings.paidAtPrefix}: ${selected.paidAt}", style = MaterialTheme.typography.bodySmall)
+                        Text(text = "${strings.paidAtPrefix}: ${selected.paidAt?.let { PayrollDates.format(it.take(10)) }}", style = MaterialTheme.typography.bodySmall)
                     }
                     if (selected.bankLast4 != null) {
                         Text(text = "${strings.bankAccountEndingPrefix} ${selected.bankLast4}", style = MaterialTheme.typography.bodySmall)
@@ -959,17 +935,13 @@ private fun ExitFlow(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
         )
-        OutlinedTextField(
-            value = exitForm.lastWorkingDate,
-            onValueChange = { onExitFieldChange("lastWorkingDate", it) },
-            label = { Text(strings.lastWorkingDate) },
+        PayrollDateField(
+            label = strings.lastWorkingDate,
+            isoValue = exitForm.lastWorkingDate,
+            onIsoChange = { onExitFieldChange("lastWorkingDate", it) },
             enabled = editable,
-            isError = exitForm.errorFor("lastWorkingDate") != null,
-            supportingText = exitForm.errorFor("lastWorkingDate")?.let { error -> { Text(error) } },
-            singleLine = true,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
+            error = exitForm.errorFor("lastWorkingDate"),
+            modifier = Modifier.fillMaxWidth(),
         )
         Text(text = "${strings.detailReason}: ${exitForm.reason}", style = MaterialTheme.typography.bodySmall)
         Row(
@@ -1088,7 +1060,7 @@ fun SettlementScreen(
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(text = "${strings.settlementLabel} ${settlement.id}", fontWeight = FontWeight.SemiBold)
             Text(text = "${strings.statusLabel}: ${settlement.status}")
-            Text(text = "${strings.lastWorkingDatePrefix}: ${settlement.lastWorkingDate}")
+            Text(text = "${strings.lastWorkingDatePrefix}: ${PayrollDates.format(settlement.lastWorkingDate)}")
             Text(text = "${strings.netPrefix}: ${state.amountText(settlement.netPaise)}")
             settlement.items.forEach { item ->
                 Text(
@@ -1130,17 +1102,13 @@ fun SettlementScreen(
                         Text(text = "${strings.requestId}: ${form.requestId}", style = MaterialTheme.typography.bodySmall)
                     }
                 }
-                OutlinedTextField(
-                    value = form.paidOn,
-                    onValueChange = { onSettlementPayFieldChange("paidOn", it) },
-                    label = { Text(strings.paidOn) },
+                PayrollDateField(
+                    label = strings.paidOn,
+                    isoValue = form.paidOn,
+                    onIsoChange = { onSettlementPayFieldChange("paidOn", it) },
                     enabled = editable,
-                    isError = form.errorFor("paidOn") != null,
-                    supportingText = form.errorFor("paidOn")?.let { error -> { Text(error) } },
-                    singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
+                    error = form.errorFor("paidOn"),
+                    modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = form.reference,

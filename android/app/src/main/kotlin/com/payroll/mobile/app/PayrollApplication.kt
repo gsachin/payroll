@@ -17,6 +17,8 @@ import com.payroll.mobile.feature.attendance.AttendanceSyncHost
 import com.payroll.mobile.feature.attendance.AttendanceSyncOutcome
 import com.payroll.mobile.feature.attendance.AttendanceSyncScheduler
 import com.payroll.mobile.feature.attendance.NetworkAttendanceRemote
+import com.payroll.mobile.feature.attendance.NetworkReportRemote
+import com.payroll.mobile.feature.attendance.ReportRemote
 import com.payroll.mobile.feature.attendance.RoomAttendanceLocalStore
 import com.payroll.mobile.feature.attendance.WorkManagerAttendanceScheduler
 import com.payroll.mobile.feature.auth.AuthRepository
@@ -25,6 +27,7 @@ import com.payroll.mobile.feature.billing.BillingAccess
 import com.payroll.mobile.feature.billing.BillingRepository
 import com.payroll.mobile.feature.billing.NetworkBillingRemote
 import com.payroll.mobile.feature.chat.ChatRepository
+import com.payroll.mobile.feature.chat.PendingActionExecutor
 import com.payroll.mobile.feature.chat.PendingActionStore
 import com.payroll.mobile.feature.payroll.NetworkPayrollRemote
 import com.payroll.mobile.feature.payroll.PayrollAccess
@@ -73,6 +76,10 @@ class PayrollApplication : Application(), AttendanceSyncHost {
         PendingActionStore(
             SharedPreferencesKeyValueStore(this, "payroll_chat_state"),
         )
+    }
+
+    val reportRemote: ReportRemote by lazy {
+        NetworkReportRemote(apiClient)
     }
 
     val settingsStore by lazy {
@@ -146,6 +153,15 @@ class PayrollApplication : Application(), AttendanceSyncHost {
             remote = NetworkAttendanceRemote(apiClient),
             ownerUserId = ownerUserId,
         )
+
+    fun pendingActionExecutor(
+        role: String,
+        capabilities: Set<String>,
+    ): PendingActionExecutor = NetworkPendingActionExecutor(
+        apiClient = apiClient,
+        role = role,
+        capabilities = capabilities,
+    )
 
     fun setupRepository(role: String, capabilities: Set<String>): SetupRepository =
         SetupRepository(

@@ -30,9 +30,15 @@ interface StepUpGateway {
     suspend fun verifyPin(action: String, resourceId: String?, pin: String): Grant
 }
 
+/** Optional biometric verifier. Kept separate so PIN-only callers and tests stay compatible. */
+interface BiometricStepUpGateway {
+    suspend fun verifyBiometric(action: String, resourceId: String?): Grant
+}
+
 class StepUpController(
     private val sharedDevice: Boolean,
     private val gateway: StepUpGateway,
+    private val biometricGateway: BiometricStepUpGateway? = null,
 ) {
     private val _state = MutableStateFlow(StepUpUiState())
     val state: StateFlow<StepUpUiState> = _state.asStateFlow()
@@ -97,6 +103,47 @@ class StepUpController(
                 submitting = false,
                 pin = "",
                 errorMessage = "Could not verify. Check your connection and try again.",
+            )
+            null
+        }
+    }
+
+    suspend fun submitBiometric(): Grant? {
+        val current = _state.value
+        if (!current.visible || current.submitting) return null
+        if (sharedDevice || !current.biometricAvailable || biometricGateway == null) {
+            _state.value = current.copy(
+                errorMessage = if (sharedDevice) {
+                    "Biometric is off on a shared device. Use your PIN."
+                } else {
+                    "Biometric is not available. Use your PIN instead."
+                },
+                pin = "",
+            )
+            return null
+        }
+        val action = current.action ?: return null
+        _state.value = current.copy(submitting = true, errorMessage = null, requestId = null)
+        return try {
+            val grant = biometricGateway.verifyBiometric(action, current.resourceId)
+            _state.value = StepUpUiState()
+            grant
+        } catch (error: ApiException) {
+            _state.value = _state.value.copy(
+                submitting = false,
+                pin = "",
+                errorMessage = error.message,
+                requestId = error.requestId,
+                locked = error.code == "RATE_LIMITED" ||
+                    error.message.contains("locked", ignoreCase = true),
+            )
+            null
+        } catch (error: Exception) {
+            _state.value = _state.value.copy(
+                submitting = false,
+                pin = "",
+                errorMessage = error.message?.takeIf { it.isNotBlank() }
+                    ?: "Biometric could not be verified. Use your PIN instead.",
             )
             null
         }

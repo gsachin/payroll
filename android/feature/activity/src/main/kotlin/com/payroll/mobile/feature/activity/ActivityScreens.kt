@@ -34,6 +34,12 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollCard
+import com.payroll.mobile.designsystem.PayrollChip
+import com.payroll.mobile.designsystem.PayrollPalette
+import com.payroll.mobile.designsystem.PayrollTopBar
+import com.payroll.mobile.designsystem.PayrollTopAction
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.notificationDisplay
 import com.payroll.mobile.designsystem.payrollButtonTarget
@@ -123,25 +129,11 @@ fun ActivityScreen(
                         ActivityFilter.WAITING -> strings.waiting
                         ActivityFilter.DONE -> strings.done
                     }
-                    if (filter == state.filter) {
-                        Button(
-                            onClick = { onFilterChange(filter) },
-                            modifier = Modifier
-                                .payrollButtonTarget()
-                                .payrollTalkBack(label, role = Role.Tab),
-                        ) {
-                            Text(label)
-                        }
-                    } else {
-                        OutlinedButton(
-                            onClick = { onFilterChange(filter) },
-                            modifier = Modifier
-                                .payrollButtonTarget()
-                                .payrollTalkBack(label, role = Role.Tab),
-                        ) {
-                            Text(label)
-                        }
-                    }
+                    PayrollChip(
+                        label = label,
+                        selected = filter == state.filter,
+                        onClick = { onFilterChange(filter) },
+                    )
                 }
             }
             if (state.loadingActivity) {
@@ -210,38 +202,14 @@ private fun ActivityHeader(
     onBack: () -> Unit,
     onAction: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier
-                .payrollButtonTarget()
-                .payrollTalkBack(backLabel, role = Role.Button),
-        ) {
-            Text(backLabel)
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .weight(1f)
-                .payrollTalkBack(title, heading = true),
-        )
-        OutlinedButton(
-            onClick = onAction,
-            modifier = Modifier
-                .payrollButtonTarget()
-                .payrollTalkBack(actionLabel, role = Role.Button),
-        ) {
-            Text(actionLabel)
-        }
-    }
+    PayrollTopBar(
+        title = title,
+        onBack = onBack,
+        backLabel = backLabel,
+        actions = {
+            PayrollTopAction(label = actionLabel, onClick = onAction)
+        },
+    )
 }
 
 @Composable
@@ -292,9 +260,9 @@ private fun ActivityCard(
     onOpenComments: () -> Unit,
     onOpenDeepLink: (String) -> Unit,
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    PayrollCard {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
@@ -304,7 +272,7 @@ private fun ActivityCard(
                 modifier = Modifier.payrollTalkBack(item.summary, heading = true),
             )
             Text(
-                text = "${item.entityType} · ${item.createdAt}",
+                text = "${item.entityType} · ${PayrollDates.format(item.createdAt.take(10))}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -552,39 +520,18 @@ private fun NotificationsHeader(
     onBack: () -> Unit,
     onAction: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 8.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        TextButton(
-            onClick = onBack,
-            modifier = Modifier
-                .payrollButtonTarget()
-                .payrollTalkBack(backLabel, role = Role.Button),
-        ) {
-            Text(backLabel)
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .weight(1f)
-                .payrollTalkBack(title, heading = true),
-        )
-        OutlinedButton(
-            onClick = onAction,
-            enabled = actionEnabled,
-            modifier = Modifier
-                .payrollButtonTarget()
-                .payrollTalkBack(actionLabel, role = Role.Button),
-        ) {
-            Text(actionLabel)
-        }
-    }
+    PayrollTopBar(
+        title = title,
+        onBack = onBack,
+        backLabel = backLabel,
+        actions = {
+            PayrollTopAction(
+                label = actionLabel,
+                onClick = onAction,
+                enabled = actionEnabled,
+            )
+        },
+    )
 }
 
 @Composable
@@ -595,9 +542,9 @@ private fun NotificationCard(
     onOpen: () -> Unit,
 ) {
     val display = notificationDisplay(notification.type, strings)
-    Card(modifier = Modifier.fillMaxWidth()) {
+    PayrollCard {
         Column(
-            modifier = Modifier.padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(

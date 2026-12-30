@@ -11,6 +11,7 @@ import kotlinx.coroutines.launch
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
+import com.payroll.mobile.designsystem.PayrollDates
 
 private val MONTH_PATTERN = Regex("^\\d{4}-(0[1-9]|1[0-2])$")
 private val DATE_PATTERN = Regex("^\\d{4}-\\d{2}-\\d{2}$")
@@ -27,7 +28,7 @@ class SelfServiceViewModel(
     private val _uiState = MutableStateFlow(
         SelfServiceUiState(
             access = access,
-            month = monthProvider(),
+            month = PayrollDates.formatMonth(monthProvider()),
             leaveForm = LeaveFormState(
                 fromDate = todayProvider(),
                 toDate = todayProvider(),
@@ -134,11 +135,11 @@ class SelfServiceViewModel(
             try {
                 when (section) {
                     SelfServiceSection.MY_ATTENDANCE -> {
-                        val month = _uiState.value.month.trim()
-                        if (!MONTH_PATTERN.matches(month)) {
+                        val month = PayrollDates.toIsoMonth(_uiState.value.month)
+                        if (month == null) {
                             _uiState.value = _uiState.value.copy(
                                 loading = false,
-                                errorMessage = "Use the month format YYYY-MM.",
+                                errorMessage = "Choose a month like Dec 2026.",
                             )
                             return@launch
                         }
@@ -364,16 +365,18 @@ class SelfServiceViewModel(
         if (state.submitting) return
         val form = state.leaveForm
         val errors = linkedMapOf<String, String>()
+        val fromDate = PayrollDates.toIso(form.fromDate)
+        val toDate = PayrollDates.toIso(form.toDate)
         if (form.leaveTypeId.isBlank()) errors["leaveTypeId"] = "Select a leave type."
-        if (!DATE_PATTERN.matches(form.fromDate.trim())) {
-            errors["fromDate"] = "Use the date format YYYY-MM-DD."
+        if (fromDate == null) {
+            errors["fromDate"] = "Choose a valid date like 25 Dec 2026."
         }
-        if (!DATE_PATTERN.matches(form.toDate.trim())) {
-            errors["toDate"] = "Use the date format YYYY-MM-DD."
+        if (toDate == null) {
+            errors["toDate"] = "Choose a valid date like 25 Dec 2026."
         }
         if (
             errors.isEmpty() &&
-            form.toDate.trim() < form.fromDate.trim()
+            toDate != null && fromDate != null && toDate < fromDate
         ) {
             errors["toDate"] = "To date must be on or after the from date."
         }
@@ -401,8 +404,8 @@ class SelfServiceViewModel(
                 val created = repository.createLeaveRequest(
                     LeaveRequestInput(
                         leaveTypeId = form.leaveTypeId.trim(),
-                        fromDate = form.fromDate.trim(),
-                        toDate = form.toDate.trim(),
+                        fromDate = fromDate ?: "",
+                        toDate = toDate ?: "",
                         reason = form.reason.trim().ifEmpty { null },
                     ),
                 )
@@ -442,8 +445,9 @@ class SelfServiceViewModel(
         if (amountPaise == null || amountPaise <= 0L) {
             errors["amount"] = "Enter a positive amount with up to 2 decimals."
         }
-        if (!DATE_PATTERN.matches(form.expenseDate.trim())) {
-            errors["expenseDate"] = "Use the date format YYYY-MM-DD."
+        val expenseDate = PayrollDates.toIso(form.expenseDate)
+        if (expenseDate == null) {
+            errors["expenseDate"] = "Choose a valid date like 25 Dec 2026."
         }
         if (form.category.isBlank()) errors["category"] = "Select a category."
         if (file == null) errors["receipt"] = "Attach a receipt to claim an expense."
@@ -471,7 +475,7 @@ class SelfServiceViewModel(
                 val created = repository.createExpenseRequest(
                     input = ExpenseRequestInput(
                         amountPaise = amountPaise ?: 0L,
-                        expenseDate = form.expenseDate.trim(),
+                        expenseDate = expenseDate ?: "",
                         category = form.category.trim(),
                         description = form.description.trim().ifEmpty { null },
                     ),
@@ -509,8 +513,9 @@ class SelfServiceViewModel(
         val form = state.payQueryForm
         val errors = linkedMapOf<String, String>()
         if (form.category.isBlank()) errors["category"] = "Select a category."
-        if (form.workDate.isNotBlank() && !DATE_PATTERN.matches(form.workDate.trim())) {
-            errors["workDate"] = "Use the date format YYYY-MM-DD."
+        val workDate = if (form.workDate.isBlank()) null else PayrollDates.toIso(form.workDate)
+        if (form.workDate.isNotBlank() && workDate == null) {
+            errors["workDate"] = "Choose a valid date like 25 Dec 2026."
         }
         if (form.message.isBlank()) errors["message"] = "Enter a message."
         if (errors.isNotEmpty()) {
@@ -537,7 +542,7 @@ class SelfServiceViewModel(
                 val created = repository.createPayQuery(
                     PayQueryRequestInput(
                         category = form.category.trim(),
-                        workDate = form.workDate.trim().ifEmpty { null },
+                        workDate = workDate,
                         message = form.message.trim(),
                     ),
                 )
@@ -698,11 +703,11 @@ class SelfServiceViewModel(
         val state = _uiState.value
         if (state.submitting) return
         val form = state.timesheetForm
-        val weekStart = form.weekStart.trim()
+        val weekStart = PayrollDates.toIso(form.weekStart) ?: form.weekStart.trim()
         val monday = mondayFor(weekStart)
         val errors = linkedMapOf<String, String>()
         if (monday == null) {
-            errors["weekStart"] = "Use a Monday date in the format YYYY-MM-DD."
+            errors["weekStart"] = "Choose a Monday, for example 28 Dec 2026."
         }
         if (errors.isNotEmpty()) {
             _uiState.value = state.copy(
@@ -1118,7 +1123,7 @@ class SelfServiceViewModel(
         error.code == "NETWORK_ERROR" || error.status == 0
 
     private fun mondayFor(value: String): String? {
-        val text = value.trim()
+        val text = PayrollDates.toIso(value) ?: value.trim()
         if (!DATE_PATTERN.matches(text)) return null
         return runCatching {
             val date = LocalDate.parse(text)
@@ -1127,7 +1132,7 @@ class SelfServiceViewModel(
     }
 
     private fun mondayOf(value: String): String {
-        val text = value.trim()
+        val text = PayrollDates.toIso(value) ?: value.trim()
         if (!DATE_PATTERN.matches(text)) return ""
         return runCatching {
             val date = LocalDate.parse(text)

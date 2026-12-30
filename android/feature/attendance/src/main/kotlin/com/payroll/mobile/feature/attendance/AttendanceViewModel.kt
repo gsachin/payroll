@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
+import com.payroll.mobile.designsystem.PayrollDates
 
 data class AttendanceRowUi(
     val placementId: String,
@@ -88,9 +89,11 @@ class AttendanceViewModel(
     }
 
     fun applyDateAndLoad() {
-        val parsed = runCatching { LocalDate.parse(_uiState.value.date.trim()).toString() }
-            .getOrElse {
-                _uiState.value = _uiState.value.copy(dateError = "Use the date format YYYY-MM-DD.")
+        val parsed = PayrollDates.toIso(_uiState.value.date)
+            ?: run {
+                _uiState.value = _uiState.value.copy(
+                    dateError = "Choose a valid date like 25 Dec 2026.",
+                )
                 return
             }
         _uiState.value = _uiState.value.copy(

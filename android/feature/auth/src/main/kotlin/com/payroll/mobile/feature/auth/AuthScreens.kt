@@ -30,6 +30,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollTextField
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
@@ -200,7 +201,7 @@ private fun ForcedUpdateScreen(
 }
 
 @Composable
-private fun LoginScreen(
+fun LoginScreen(
     state: AuthUiState,
     strings: PayrollStrings,
     onIdentifierChange: (String) -> Unit,
@@ -208,97 +209,105 @@ private fun LoginScreen(
     onSharedDeviceChange: (Boolean) -> Unit,
     onSignIn: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 32.dp),
-        verticalArrangement = Arrangement.Center,
+    Surface(
+        modifier = Modifier.fillMaxSize(),
+        color = MaterialTheme.colorScheme.surface,
     ) {
-        Text(
-            text = strings.appName,
-            style = MaterialTheme.typography.headlineMedium,
-            modifier = Modifier.payrollTalkBack(strings.appName, heading = true),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = strings.signInSubtitle,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(28.dp))
-        OutlinedTextField(
-            value = state.identifier,
-            onValueChange = onIdentifierChange,
-            label = { Text(strings.emailOrMobile) },
-            singleLine = true,
-            isError = state.fieldErrors.containsKey("identifier"),
-            supportingText = state.fieldErrors["identifier"]?.let { { Text(it) } },
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = state.password,
-            onValueChange = onPasswordChange,
-            label = { Text(strings.password) },
-            singleLine = true,
-            visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-            isError = state.fieldErrors.containsKey("password"),
-            supportingText = state.fieldErrors["password"]?.let { { Text(it) } },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .payrollTalkBack(strings.sharedDevice, role = Role.Checkbox),
-            verticalAlignment = Alignment.CenterVertically,
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 32.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.Center,
         ) {
-            Checkbox(
-                checked = state.sharedDevice,
-                onCheckedChange = onSharedDeviceChange,
+            Text(
+                text = strings.appName,
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.payrollTalkBack(strings.appName, heading = true),
             )
-            Text(strings.sharedDevice)
-        }
-        if (!state.errorMessage.isNullOrBlank()) {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = state.errorMessage,
-                color = MaterialTheme.colorScheme.error,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.payrollTalkBack(state.errorMessage, liveStatus = true),
+                text = strings.signInSubtitle,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
-            if (!state.requestId.isNullOrBlank()) {
+            Spacer(modifier = Modifier.height(24.dp))
+            PayrollTextField(
+                value = state.identifier,
+                onValueChange = onIdentifierChange,
+                label = strings.emailOrMobile,
+                singleLine = true,
+                isError = state.fieldErrors.containsKey("identifier"),
+                supportingText = state.fieldErrors["identifier"],
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PayrollTextField(
+                value = state.password,
+                onValueChange = onPasswordChange,
+                label = strings.password,
+                singleLine = true,
+                visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                isError = state.fieldErrors.containsKey("password"),
+                supportingText = state.fieldErrors["password"],
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .payrollTalkBack(strings.sharedDevice, role = Role.Checkbox),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Checkbox(
+                    checked = state.sharedDevice,
+                    onCheckedChange = onSharedDeviceChange,
+                )
+                Text(strings.sharedDevice)
+            }
+            if (!state.errorMessage.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "${strings.requestId}: ${state.requestId}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
+                    text = state.errorMessage,
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.payrollTalkBack(state.errorMessage, liveStatus = true),
                 )
+                if (!state.requestId.isNullOrBlank()) {
+                    Text(
+                        text = "${strings.requestId}: ${state.requestId}",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
             }
-        }
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(
-            onClick = onSignIn,
-            enabled = !state.submitting,
-            modifier = Modifier
-                .fillMaxWidth()
-                .payrollButtonTarget()
-                .payrollTalkBack(strings.signIn, role = Role.Button),
-        ) {
-            if (state.submitting) {
-                CircularProgressIndicator(
-                    modifier = Modifier.size(22.dp),
-                    strokeWidth = 2.dp,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                )
-            } else {
-                Text(strings.signIn)
+            Spacer(modifier = Modifier.height(20.dp))
+            Button(
+                onClick = onSignIn,
+                enabled = !state.submitting,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .payrollButtonTarget()
+                    .payrollTalkBack(strings.signIn, role = Role.Button),
+            ) {
+                if (state.submitting) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(22.dp),
+                        strokeWidth = 2.dp,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                } else {
+                    Text(strings.signIn)
+                }
             }
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = strings.loginHelper,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

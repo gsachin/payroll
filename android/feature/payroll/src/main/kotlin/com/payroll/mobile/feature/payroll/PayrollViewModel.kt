@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
+import com.payroll.mobile.designsystem.PayrollDates
 
 class PayrollViewModel(
     private val repository: PayrollRepository,
@@ -21,7 +22,7 @@ class PayrollViewModel(
     private val _uiState = MutableStateFlow(
         PayrollUiState(
             access = access,
-            month = monthProvider(),
+            month = PayrollDates.formatMonth(monthProvider()),
             advanceForm = AdvanceFormState(givenOn = todayProvider()),
             payForm = PayFormState(paidOn = todayProvider()),
             settlementPayForm = PayFormState(paidOn = todayProvider()),
@@ -87,11 +88,11 @@ class PayrollViewModel(
             try {
                 when (section) {
                     PayrollSection.PAYROLL_SUMMARY -> {
-                        val month = _uiState.value.month.trim()
-                        if (!MONTH_PATTERN.matches(month)) {
+                        val month = PayrollDates.toIsoMonth(_uiState.value.month)
+                        if (month == null) {
                             _uiState.value = _uiState.value.copy(
                                 loading = false,
-                                errorMessage = "Use the month format YYYY-MM.",
+                                errorMessage = "Choose a month like Dec 2026.",
                             )
                             return@launch
                         }
@@ -308,9 +309,9 @@ class PayrollViewModel(
         if (state.paying) return
         val form = state.payForm
         val errors = linkedMapOf<String, String>()
-        val paidOn = form.paidOn.trim()
+        val paidOn = PayrollDates.toIso(form.paidOn)
         val reference = form.reference.trim()
-        if (!DATE_PATTERN.matches(paidOn)) errors["paidOn"] = "Use the date format YYYY-MM-DD."
+        if (paidOn == null) errors["paidOn"] = "Choose a valid date like 25 Dec 2026."
         if (reference.isBlank()) errors["reference"] = "Reference is required."
         if (errors.isNotEmpty()) {
             _uiState.value = state.copy(
@@ -335,7 +336,7 @@ class PayrollViewModel(
             try {
                 val paid = repository.payLine(
                     id = line.id,
-                    paidOn = paidOn,
+                    paidOn = paidOn ?: "",
                     reference = reference,
                     version = line.version,
                     pin = pin,
@@ -350,7 +351,7 @@ class PayrollViewModel(
                     selectedRun = updatedRun,
                     summary = current.summary.map { if (it.id == paid.id) paid else it },
                     myPayslips = current.myPayslips.map { if (it.id == paid.id) paid else it },
-                    payForm = PayFormState(paidOn = paidOn),
+                    payForm = PayFormState(paidOn = paidOn ?: ""),
                     savedMessage = "Payment recorded (server-confirmed).",
                 )
             } catch (error: ApiException) {
@@ -417,10 +418,10 @@ class PayrollViewModel(
         val errors = linkedMapOf<String, String>()
         val employeeId = form.employeeId.trim()
         val amount = PayrollMoney.parseInrToPaise(form.amount)
-        val givenOn = form.givenOn.trim()
+        val givenOn = PayrollDates.toIso(form.givenOn)
         if (employeeId.isBlank()) errors["employeeId"] = "Employee ID is required."
         if (amount == null || amount <= 0L) errors["amount"] = "Enter a positive rupee amount with up to 2 decimals."
-        if (!DATE_PATTERN.matches(givenOn)) errors["givenOn"] = "Use the date format YYYY-MM-DD."
+        if (givenOn == null) errors["givenOn"] = "Choose a valid date like 25 Dec 2026."
         if (errors.isNotEmpty()) {
             _uiState.value = state.copy(
                 advanceForm = form.copy(
@@ -445,7 +446,7 @@ class PayrollViewModel(
                     input = GiveAdvanceInput(
                         employeeIds = listOf(employeeId),
                         amountPaise = amount ?: 0L,
-                        givenOn = givenOn,
+                        givenOn = givenOn ?: "",
                         clientId = null,
                         projectId = state.projectId,
                         note = form.note.trim().takeIf { it.isNotBlank() },
@@ -538,10 +539,10 @@ class PayrollViewModel(
         val form = state.exitForm
         val errors = linkedMapOf<String, String>()
         val employeeId = form.employeeId.trim()
-        val lastWorkingDate = form.lastWorkingDate.trim()
+        val lastWorkingDate = PayrollDates.toIso(form.lastWorkingDate)
         if (employeeId.isBlank()) errors["employeeId"] = "Employee ID is required."
-        if (!DATE_PATTERN.matches(lastWorkingDate)) {
-            errors["lastWorkingDate"] = "Use the date format YYYY-MM-DD."
+        if (lastWorkingDate == null) {
+            errors["lastWorkingDate"] = "Choose a valid date like 25 Dec 2026."
         }
         if (form.reason !in EXIT_REASONS) errors["reason"] = "Choose a valid reason."
         if (errors.isNotEmpty()) {
@@ -567,7 +568,7 @@ class PayrollViewModel(
                 val settlement = repository.exitPerson(
                     id = employeeId,
                     input = ExitInput(
-                        lastWorkingDate = lastWorkingDate,
+                        lastWorkingDate = lastWorkingDate ?: "",
                         reason = form.reason,
                         note = form.note.trim().takeIf { it.isNotBlank() },
                     ),
@@ -648,9 +649,9 @@ class PayrollViewModel(
         if (state.paying) return
         val form = state.settlementPayForm
         val errors = linkedMapOf<String, String>()
-        val paidOn = form.paidOn.trim()
+        val paidOn = PayrollDates.toIso(form.paidOn)
         val reference = form.reference.trim()
-        if (!DATE_PATTERN.matches(paidOn)) errors["paidOn"] = "Use the date format YYYY-MM-DD."
+        if (paidOn == null) errors["paidOn"] = "Choose a valid date like 25 Dec 2026."
         if (reference.isBlank()) errors["reference"] = "Reference is required."
         if (errors.isNotEmpty()) {
             _uiState.value = state.copy(
@@ -675,7 +676,7 @@ class PayrollViewModel(
             try {
                 val paid = repository.paySettlement(
                     id = settlement.id,
-                    paidOn = paidOn,
+                    paidOn = paidOn ?: "",
                     reference = reference,
                     version = settlement.version,
                     pin = pin,
@@ -683,7 +684,7 @@ class PayrollViewModel(
                 _uiState.value = _uiState.value.copy(
                     paying = false,
                     selectedSettlement = paid,
-                    settlementPayForm = PayFormState(paidOn = paidOn),
+                    settlementPayForm = PayFormState(paidOn = paidOn ?: ""),
                     savedMessage = "Settlement payment recorded (server-confirmed).",
                 )
             } catch (error: ApiException) {

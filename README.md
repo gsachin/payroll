@@ -24,6 +24,24 @@ Open [http://localhost:3000](http://localhost:3000).
 
 There are no built-in demo accounts. `prisma/seed.ts` creates the default organization and creates an initial super admin only when `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` are provided in the environment.
 
+### One-command dev setup
+
+macOS/Linux/WSL:
+
+```bash
+./dev_setup_seed.sh --check   # report only, no changes
+./dev_setup_seed.sh --yes     # install missing tools, migrate/seed, verify web and Android
+```
+
+Native Windows PowerShell 5.1+:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\dev_setup_seed.ps1 -Check
+powershell -ExecutionPolicy Bypass -File .\dev_setup_seed.ps1 -Yes
+```
+
+The scripts use a project-local PostgreSQL 16 cluster under `.local/postgres` on `postgresql://<local-user>@localhost:55432/erp` when `.env` has no usable PostgreSQL 16 `TARGET_DATABASE_URL`. They generate dev-only `AUTH_SECRET` and `PII_ENCRYPTION_KEY` values if `.env` is missing or still has placeholders, run Prisma migrations and seed, execute type-check/lint/tests/audit/build, install Android SDK packages if needed, and run `./gradlew testDebugUnitTest :app:assembleDebug`. Existing `.env` files are not overwritten. Options include `--skip-db`, `--skip-android`, `--skip-android-build`, `--upgrade` and `--with-emulator` (use the matching PowerShell switches on Windows).
+
 ## Scripts
 
 - `npm run dev` — start the development server

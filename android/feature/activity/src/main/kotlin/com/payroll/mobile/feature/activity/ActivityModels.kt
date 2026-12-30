@@ -238,6 +238,10 @@ class DeepLinkRouter(
     private fun routeAttendance(segments: List<String>): DeepLinkDestination? {
         if (segments.size > 2) return null
         if (segments.size == 2 && segments[1] != "report") return null
+        if (segments.size == 2 && segments[1] == "report") {
+            val canReport = has("attendance.mark") || has("overview.view")
+            return if (canReport) DeepLinkDestination.Attendance else null
+        }
         return if (has("attendance.mark")) DeepLinkDestination.Attendance else null
     }
 

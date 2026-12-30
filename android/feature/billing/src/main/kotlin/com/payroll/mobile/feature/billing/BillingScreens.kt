@@ -42,7 +42,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollDateField
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
+import com.payroll.mobile.designsystem.PayrollTopAction
+import com.payroll.mobile.designsystem.PayrollTopBar
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
 
@@ -76,7 +80,7 @@ fun BillingRoute(
 }
 
 @Composable
-private fun BillingShell(
+fun BillingShell(
     state: BillingUiState,
     viewModel: BillingViewModel,
     onBack: () -> Unit,
@@ -87,41 +91,17 @@ private fun BillingShell(
         color = MaterialTheme.colorScheme.background,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TextButton(
-                    onClick = onBack,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(strings.back, role = Role.Button),
-                ) {
-                    Text(strings.back)
-                }
-                Text(
-                    text = billingTitle(state, strings),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .weight(1f)
-                        .payrollTalkBack(billingTitle(state, strings), heading = true),
-                )
-                OutlinedButton(
-                    onClick = viewModel::toggleAmounts,
-                    modifier = Modifier
-                        .payrollButtonTarget()
-                        .payrollTalkBack(
-                            if (state.amountsVisible) strings.hideAmounts else strings.showAmounts,
-                            role = Role.Button,
-                        ),
-                ) {
-                    Text(if (state.amountsVisible) strings.hideAmounts else strings.showAmounts)
-                }
-            }
+            PayrollTopBar(
+                title = billingTitle(state, strings),
+                onBack = onBack,
+                backLabel = strings.back,
+                actions = {
+                    PayrollTopAction(
+                        label = if (state.amountsVisible) strings.hideAmounts else strings.showAmounts,
+                        onClick = viewModel::toggleAmounts,
+                    )
+                },
+            )
             BillingTabs(state = state, onOpenSection = viewModel::openSection)
             BillingStatusBanner(state = state, onDismissError = viewModel::dismissError)
             if (state.loading) {
@@ -393,7 +373,7 @@ private fun InvoicePreviewScreen(
         }
         item {
             OutlinedTextField(
-                value = form.month,
+                value = PayrollDates.formatMonth(form.month),
                 onValueChange = { onFormChange("month", it) },
                 label = { Text(strings.monthLabel) },
                 singleLine = true,
@@ -538,7 +518,7 @@ private fun InvoiceBreakdownCard(
                 Text(strings.overdueLabel, color = MaterialTheme.colorScheme.error)
             }
             if (!invoice.dueDate.isNullOrBlank()) {
-                Text("${strings.dueDatePrefix}: ${invoice.dueDate}")
+                Text("${strings.dueDatePrefix}: ${invoice.dueDate?.let(PayrollDates::format) ?: "—"}")
             }
             Text(
                 text = strings.linesLabel,
@@ -554,7 +534,7 @@ private fun InvoiceBreakdownCard(
                             .fillMaxWidth()
                             .padding(vertical = 2.dp),
                     ) {
-                        Text("${line.workDate} · ${line.name} · ${line.kind}")
+                        Text("${PayrollDates.format(line.workDate)} · ${line.name} · ${line.kind}")
                         Text(
                             text = "${strings.dayFractionPrefix}: ${line.dayFraction} · ${strings.ratePrefix}: " +
                                 "${state.amountText(line.billRatePaise)} · ${strings.allowanceLabel}: " +
@@ -772,7 +752,7 @@ private fun InvoiceCard(
                 }
             }
             if (!invoice.dueDate.isNullOrBlank()) {
-                Text("${strings.duePrefix}: ${invoice.dueDate}", style = MaterialTheme.typography.bodySmall)
+                Text("${strings.duePrefix}: ${invoice.dueDate?.let(PayrollDates::format) ?: "—"}", style = MaterialTheme.typography.bodySmall)
             }
             BreakdownRow(strings.total, state.amountText(invoice.totalPaise))
             invoice.outstandingPaise?.let { outstanding ->
@@ -914,7 +894,7 @@ private fun PaymentCard(
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Text(
-                text = "${payment.entryType} · ${payment.receivedOn}",
+                text = "${payment.entryType} · ${PayrollDates.format(payment.receivedOn)}",
                 fontWeight = FontWeight.SemiBold,
             )
             BreakdownRow(strings.amountLabel, state.amountText(payment.amountPaise))
@@ -989,14 +969,12 @@ private fun RecordPaymentSheet(
             FieldError(form.errorFor("amount"))
         }
         item {
-            OutlinedTextField(
-                value = form.receivedOn,
-                onValueChange = { onFieldChange("receivedOn", it) },
-                label = { Text(strings.dateReceived) },
-                singleLine = true,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp),
+            PayrollDateField(
+                label = strings.dateReceived,
+                isoValue = form.receivedOn,
+                onIsoChange = { onFieldChange("receivedOn", it) },
+                error = form.errorFor("receivedOn"),
+                modifier = Modifier.fillMaxWidth(),
             )
             FieldError(form.errorFor("receivedOn"))
         }
@@ -1037,7 +1015,7 @@ private fun RecordPaymentSheet(
                         text = "${strings.amountPrefix}: " +
                             if (parsedPaise != null) state.amountText(parsedPaise) else form.amount.ifBlank { "—" },
                     )
-                    Text("${strings.datePrefix}: ${form.receivedOn.ifBlank { "—" }}")
+                    Text("${strings.datePrefix}: ${form.receivedOn.takeIf { it.isNotBlank() }?.let(PayrollDates::format) ?: "—"}")
                     Text("${strings.methodField}: ${methodLabel(form.method, strings)}")
                     if (form.reference.isNotBlank()) {
                         Text("${strings.referenceLabel}: ${form.reference.trim()}")

@@ -36,12 +36,12 @@ data class SelfServiceAccess(
     val readOnly: Boolean = !(canSelfService || canApprove)
 
     fun canOpenTool(toolId: String): Boolean = when (toolId) {
-        "my_attendance" -> canViewOwnAttendance
+        "my_attendance" -> role == "EMPLOYEE" && canViewOwnAttendance
+        "send_timesheet" -> role == "EMPLOYEE" && canEditTimesheet
         "apply_leave",
         "claim_expense",
         "pay_question",
         "ask_admin",
-        "send_timesheet",
         "my_details",
         -> canSelfService
         "approve_requests" -> canApprove

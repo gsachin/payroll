@@ -50,6 +50,21 @@ interface MobileApi {
     @POST("attendance/batches")
     suspend fun markAttendance(@Header("Idempotency-Key") Idempotency_Key: String, @Body body: BatchReq, @Header("X-Step-Up-Grant") X_Step_Up_Grant: String? = null): Response<ApiEnvelope<BatchResult>>
 
+    @GET("overview")
+    suspend fun getOverview(): Response<ApiEnvelope<Overview>>
+
+    @GET("attendance/report")
+    suspend fun getAttendanceReport(@Query("month") month: String, @Query("projectId") projectId: String? = null, @Query("cursor") cursor: String? = null, @Query("limit") limit: Int? = null): Response<ApiEnvelope<List<ReportRow>>>
+
+    @POST("attendance/report/export")
+    suspend fun exportAttendance(@Header("Idempotency-Key") Idempotency_Key: String, @Body body: ExportReq): Response<ApiEnvelope<FileRef>>
+
+    @GET("attendance/days/{id}/history")
+    suspend fun getDayHistory(@Path("id") id: String, @Query("cursor") cursor: String? = null, @Query("limit") limit: Int? = null): Response<ApiEnvelope<List<Change>>>
+
+    @PATCH("attendance/days/{id}")
+    suspend fun correctDay(@Path("id") id: String, @Header("Idempotency-Key") Idempotency_Key: String, @Body body: CorrectReq, @Header("X-Step-Up-Grant") X_Step_Up_Grant: String? = null): Response<ApiEnvelope<CorrectResult>>
+
     @GET("people")
     suspend fun listPeople(@Query("q") q: String? = null, @Query("status") status: String? = null, @Query("role") role: String? = null, @Query("cursor") cursor: String? = null, @Query("limit") limit: Int? = null): Response<ApiEnvelope<List<Person>>>
 

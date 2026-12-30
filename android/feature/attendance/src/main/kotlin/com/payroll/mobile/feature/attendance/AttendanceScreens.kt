@@ -36,7 +36,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollDateField
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
+import com.payroll.mobile.designsystem.PayrollTopBar
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
 
@@ -117,38 +120,11 @@ private fun AttendanceHeader(
     onBack: () -> Unit,
     backLabel: String,
 ) {
-    Surface(
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .payrollButtonTarget()
-                    .payrollTalkBack(backLabel, role = Role.Button),
-            ) {
-                Text(
-                    backLabel,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-            Spacer(modifier = Modifier.width(4.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier
-                    .weight(1f)
-                    .payrollTalkBack(title, heading = true),
-            )
-        }
-    }
+    PayrollTopBar(
+        title = title,
+        onBack = onBack,
+        backLabel = backLabel,
+    )
 }
 
 @Composable
@@ -414,17 +390,12 @@ private fun DatePicker(
         verticalAlignment = Alignment.Top,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        OutlinedTextField(
-            value = state.date,
-            onValueChange = onDateChange,
-            label = { Text(strings.dateLabel) },
-            singleLine = true,
-            isError = state.dateError != null,
-            supportingText = state.dateError?.let { error -> { Text(error) } },
-            modifier = Modifier
-                .weight(1f)
-                .heightIn(min = 48.dp)
-                .payrollTalkBack(strings.dateLabel),
+        PayrollDateField(
+            label = strings.dateLabel,
+            isoValue = state.date,
+            onIsoChange = onDateChange,
+            error = state.dateError,
+            modifier = Modifier.weight(1f),
         )
         Button(
             onClick = onApplyDate,
@@ -742,7 +713,7 @@ private fun ReviewAttendanceScreen(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(
-                        "${strings.dateLabel}: ${state.date}",
+                        "${strings.dateLabel}: ${PayrollDates.format(state.date)}",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Text(

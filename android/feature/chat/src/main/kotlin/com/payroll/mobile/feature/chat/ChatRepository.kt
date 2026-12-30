@@ -43,6 +43,23 @@ class ChatRepository(
                 ),
             )
         }
+
+    suspend fun verifyBiometric(
+        action: String,
+        resourceId: String?,
+        challengeId: String,
+        signature: String,
+    ): Grant =
+        apiClient.execute {
+            stepUpVerify(
+                VerifyReq(
+                    action = action,
+                    resourceId = resourceId,
+                    challengeId = challengeId,
+                    signature = signature,
+                ),
+            )
+        }
 }
 
 class NetworkStepUpGateway(

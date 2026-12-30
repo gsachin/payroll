@@ -108,7 +108,8 @@ class CapabilityRouterTest {
             assertTrue("$role must have at least one tool", tools.isNotEmpty())
             for (tool in tools) {
                 val capabilityAllowed =
-                    tool.capability != null && tool.capability in manifest.capabilities
+                    (tool.capability != null && tool.capability in manifest.capabilities) ||
+                        tool.capabilitiesAny.any { it in manifest.capabilities }
                 val actionAllowed =
                     tool.gatedAction != null && tool.gatedAction in manifest.gatedActions
                 assertTrue(

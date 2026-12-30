@@ -6,6 +6,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -50,6 +52,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.payroll.mobile.designsystem.LocalPayrollStrings
+import com.payroll.mobile.designsystem.PayrollPalette
+import com.payroll.mobile.designsystem.PayrollTextField
+import com.payroll.mobile.designsystem.PayrollTopBar
+import com.payroll.mobile.designsystem.PayrollDateField
+import com.payroll.mobile.designsystem.PayrollDates
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
@@ -110,7 +117,7 @@ fun SetupRoute(
 }
 
 @Composable
-private fun SetupShell(
+fun SetupShell(
     state: SetupUiState,
     onBack: () -> Unit,
     onOpenSection: (SetupSection) -> Unit,
@@ -140,74 +147,117 @@ private fun SetupShell(
     val strings = LocalPayrollStrings.current
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
+        color = PayrollPalette.ScreenBackground,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            SetupHeader(
-                title = sheetTitle(state, strings),
-                onBack = if (state.activeSheet == SetupSheet.NONE) onBack else onCloseSheet,
-                backLabel = if (state.activeSheet == SetupSheet.NONE) strings.back else strings.close,
-            )
-            when (state.activeSheet) {
-                SetupSheet.ADD_PERSON -> AddPersonScreen(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onSubmit = onSubmitPerson,
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                PayrollTopBar(
+                    title = sheetTitle(state.copy(activeSheet = SetupSheet.NONE), strings),
+                    onBack = onBack,
+                    backLabel = strings.back,
                 )
-                SetupSheet.PERSON_DETAIL -> PersonDetailSheet(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onUpdate = onUpdatePerson,
-                    onArchive = onArchivePerson,
-                    onDelete = onDeletePerson,
+                SetupStatusBanner(state = state, onRefresh = onRefresh)
+                if (state.section == SetupSection.PEOPLE) {
+                    FindPersonScreen(
+                        state = state,
+                        onQueryChange = onQueryChange,
+                        onSearch = onSearch,
+                        onRefresh = onRefresh,
+                        onShowAddPerson = onShowAddPerson,
+                        onShowImport = onShowImport,
+                        onShowPerson = onShowPerson,
+                    )
+                } else {
+                    ClientsProjectsScreen(
+                        state = state,
+                        onOpenSection = onOpenSection,
+                        onRefresh = onRefresh,
+                        onShowAddClient = onShowAddClient,
+                        onShowAddProject = onShowAddProject,
+                        onShowJobRole = onShowJobRole,
+                        onShowAssignPerson = onShowAssignPerson,
+                    )
+                }
+            }
+            if (state.activeSheet != SetupSheet.NONE) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(PayrollPalette.Scrim)
+                        .clickable(onClick = onCloseSheet),
                 )
-                SetupSheet.ADD_CLIENT -> AddClientSheet(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onSubmit = onSubmitClient,
-                )
-                SetupSheet.ADD_PROJECT -> AddProjectSheet(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onSubmit = onSubmitProject,
-                )
-                SetupSheet.JOB_ROLE -> RoleFormSheet(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onSubmit = onSubmitRole,
-                )
-                SetupSheet.ASSIGN_PERSON -> AssignPeopleSheet(
-                    state = state,
-                    onFieldChange = onFieldChange,
-                    onSubmit = onSubmitPlacement,
-                )
-                SetupSheet.IMPORT_PREVIEW -> ImportPreviewScreen(
-                    state = state,
-                    onChooseFile = onUploadImport,
-                    onCommit = onCommitImport,
-                )
-                SetupSheet.NONE -> {
-                    SetupStatusBanner(state = state, onRefresh = onRefresh)
-                    if (state.section == SetupSection.PEOPLE) {
-                        FindPersonScreen(
-                            state = state,
-                            onQueryChange = onQueryChange,
-                            onSearch = onSearch,
-                            onRefresh = onRefresh,
-                            onShowAddPerson = onShowAddPerson,
-                            onShowImport = onShowImport,
-                            onShowPerson = onShowPerson,
-                        )
-                    } else {
-                        ClientsProjectsScreen(
-                            state = state,
-                            onOpenSection = onOpenSection,
-                            onRefresh = onRefresh,
-                            onShowAddClient = onShowAddClient,
-                            onShowAddProject = onShowAddProject,
-                            onShowJobRole = onShowJobRole,
-                            onShowAssignPerson = onShowAssignPerson,
-                        )
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .fillMaxHeight(0.9f),
+                    shape = RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+                    color = PayrollPalette.Surface,
+                ) {
+                    Column(modifier = Modifier.fillMaxSize()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 18.dp, end = 8.dp, top = 10.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = sheetTitle(state, strings),
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .payrollTalkBack(sheetTitle(state, strings), heading = true),
+                            )
+                            TextButton(
+                                onClick = onCloseSheet,
+                                modifier = Modifier
+                                    .payrollButtonTarget()
+                                    .payrollTalkBack(strings.close, role = Role.Button),
+                            ) {
+                                Text("×", style = MaterialTheme.typography.titleLarge)
+                            }
+                        }
+                        when (state.activeSheet) {
+                            SetupSheet.ADD_PERSON -> AddPersonScreen(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onSubmit = onSubmitPerson,
+                            )
+                            SetupSheet.PERSON_DETAIL -> PersonDetailSheet(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onUpdate = onUpdatePerson,
+                                onArchive = onArchivePerson,
+                                onDelete = onDeletePerson,
+                            )
+                            SetupSheet.ADD_CLIENT -> AddClientSheet(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onSubmit = onSubmitClient,
+                            )
+                            SetupSheet.ADD_PROJECT -> AddProjectSheet(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onSubmit = onSubmitProject,
+                            )
+                            SetupSheet.JOB_ROLE -> RoleFormSheet(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onSubmit = onSubmitRole,
+                            )
+                            SetupSheet.ASSIGN_PERSON -> AssignPeopleSheet(
+                                state = state,
+                                onFieldChange = onFieldChange,
+                                onSubmit = onSubmitPlacement,
+                            )
+                            SetupSheet.IMPORT_PREVIEW -> ImportPreviewScreen(
+                                state = state,
+                                onChooseFile = onUploadImport,
+                                onCommit = onCommitImport,
+                            )
+                            SetupSheet.NONE -> Unit
+                        }
                     }
                 }
             }
@@ -232,43 +282,6 @@ private fun sheetTitle(state: SetupUiState, strings: PayrollStrings): String =
             SetupSection.PLACEMENTS -> strings.placements
         }
     }
-
-@Composable
-private fun SetupHeader(
-    title: String,
-    onBack: () -> Unit,
-    backLabel: String,
-) {
-    Surface(
-        color = MaterialTheme.colorScheme.primary,
-        contentColor = MaterialTheme.colorScheme.onPrimary,
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = onBack,
-                modifier = Modifier
-                    .payrollButtonTarget()
-                    .payrollTalkBack(backLabel, role = Role.Button),
-            ) {
-                Text(backLabel, color = MaterialTheme.colorScheme.onPrimary)
-            }
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .padding(start = 8.dp)
-                    .weight(1f)
-                    .payrollTalkBack(title, heading = true),
-            )
-        }
-    }
-}
 
 @Composable
 private fun SetupStatusBanner(
@@ -577,7 +590,7 @@ private fun ProjectsList(state: SetupUiState, onShowAddProject: () -> Unit) {
                 items(state.projects, key = { it.id }) { project ->
                     SetupItemCard(
                         title = project.name,
-                        subtitle = "${project.kind} · ${project.status} · ${strings.startsPrefix} ${project.startDate}",
+                        subtitle = "${project.kind} · ${project.status} · ${strings.startsPrefix} ${PayrollDates.format(project.startDate)}",
                     )
                 }
             }
@@ -642,7 +655,7 @@ private fun PlacementsList(state: SetupUiState, onShowAssignPerson: () -> Unit) 
                         title = peopleById[placement.employeeId]?.fullName ?: placement.employeeId,
                         subtitle = "${projectsById[placement.projectId]?.name ?: placement.projectId} · " +
                             "${rolesById[placement.jobRoleId]?.name ?: placement.jobRoleId} · " +
-                            "${strings.fromPrefix} ${placement.startDate}",
+                            "${strings.fromPrefix} ${PayrollDates.format(placement.startDate)}",
                     )
                 }
             }
@@ -674,8 +687,8 @@ private fun FormContainer(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (state.access.readOnly) {
             Text(
@@ -717,22 +730,33 @@ private fun SetupTextField(
 ) {
     val value = form?.values?.get(field).orEmpty()
     val error = form?.errorFor(field)
-    OutlinedTextField(
+    PayrollTextField(
         value = value,
         onValueChange = { onFieldChange(field, it) },
-        label = { Text(label) },
+        label = label,
         enabled = enabled,
         singleLine = singleLine,
         isError = error != null,
-        supportingText = if (error != null) {
-            { Text(error, color = MaterialTheme.colorScheme.error) }
-        } else {
-            null
-        },
+        supportingText = error,
         keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+@Composable
+private fun SetupDateField(
+    form: SetupFormState?,
+    field: String,
+    label: String,
+    enabled: Boolean,
+    onFieldChange: (String, String) -> Unit,
+) {
+    PayrollDateField(
+        label = label,
+        isoValue = form?.values?.get(field).orEmpty(),
+        onIsoChange = { onFieldChange(field, it) },
+        enabled = enabled,
+        error = form?.errorFor(field),
     )
 }
 
@@ -753,7 +777,7 @@ private fun AddPersonScreen(
         SetupTextField(form, "role", strings.fieldRoleChoice, editable, onFieldChange)
         SetupTextField(form, "email", strings.fieldEmail, editable, onFieldChange, KeyboardType.Email)
         SetupTextField(form, "mobile", strings.mobileLabel, editable, onFieldChange, KeyboardType.Phone)
-        SetupTextField(form, "joinedOn", strings.fieldJoinedOn, editable, onFieldChange)
+        SetupDateField(form, "joinedOn", strings.fieldJoinedOn, editable, onFieldChange)
         SetupTextField(form, "bankAccountName", strings.bankAccountName, editable, onFieldChange)
         SetupTextField(form, "bankAccountNumber", strings.bankAccountNumber, editable, onFieldChange, KeyboardType.Number)
         SetupTextField(form, "bankIfsc", strings.bankIfsc, editable, onFieldChange)
@@ -918,8 +942,8 @@ private fun AddProjectSheet(
         SetupTextField(form, "clientId", strings.fieldClientId, editable, onFieldChange)
         SetupTextField(form, "name", strings.fieldProjectName, editable, onFieldChange)
         SetupTextField(form, "status", strings.statusLabel, editable, onFieldChange)
-        SetupTextField(form, "startDate", strings.fieldStartDate, editable, onFieldChange)
-        SetupTextField(form, "endDate", strings.fieldEndDate, editable, onFieldChange)
+        SetupDateField(form, "startDate", strings.fieldStartDate, editable, onFieldChange)
+        SetupDateField(form, "endDate", strings.fieldEndDate, editable, onFieldChange)
         SetupTextField(form, "siteAddress", strings.fieldSiteAddress, editable, onFieldChange)
         SetupTextField(form, "siteCity", strings.fieldSiteCity, editable, onFieldChange)
         SetupTextField(form, "siteState", strings.fieldSiteState, editable, onFieldChange)
@@ -985,8 +1009,8 @@ private fun AssignPeopleSheet(
         SetupTextField(form, "projectId", strings.projectLabel, editable, onFieldChange)
         SetupTextField(form, "jobRoleId", strings.fieldJobRole, editable, onFieldChange)
         SetupTextField(form, "supervisorId", strings.fieldSupervisor, editable, onFieldChange)
-        SetupTextField(form, "startDate", strings.fieldStartDate, editable, onFieldChange)
-        SetupTextField(form, "endDate", strings.fieldEndDate, editable, onFieldChange)
+        SetupDateField(form, "startDate", strings.fieldStartDate, editable, onFieldChange)
+        SetupDateField(form, "endDate", strings.fieldEndDate, editable, onFieldChange)
         SetupTextField(form, "weeklyOffDays", strings.fieldWeeklyOffDays, editable, onFieldChange)
         Button(
             onClick = onSubmit,
