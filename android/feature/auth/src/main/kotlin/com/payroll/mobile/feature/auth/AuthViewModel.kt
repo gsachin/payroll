@@ -28,6 +28,9 @@ data class AuthUiState(
     val submitting: Boolean = false,
     val user: Me? = null,
     val config: AppConfig? = null,
+    val baseUrl: String = "",
+    val currentBaseUrl: String = "",
+    val baseUrlError: String? = null,
     val errorMessage: String? = null,
     val requestId: String? = null,
     val fieldErrors: Map<String, String> = emptyMap(),
@@ -38,16 +41,24 @@ class AuthViewModel(
     private val sessionState: SessionState,
     private val versionCode: Int,
 ) : ViewModel() {
-    private val _uiState = MutableStateFlow(AuthUiState())
+    private val _uiState = MutableStateFlow(
+        AuthUiState(
+            baseUrl = repository.currentBaseUrl(),
+            currentBaseUrl = repository.currentBaseUrl(),
+        ),
+    )
     val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {
         initialize()
         viewModelScope.launch {
             sessionState.invalidated.drop(1).collect {
+                val currentBaseUrl = repository.currentBaseUrl()
                 _uiState.value = AuthUiState(
                     phase = AuthPhase.Login,
                     identifier = _uiState.value.identifier,
+                    baseUrl = currentBaseUrl,
+                    currentBaseUrl = currentBaseUrl,
                     errorMessage = "Your session ended. Sign in again.",
                 )
             }
@@ -113,22 +124,72 @@ class AuthViewModel(
         _uiState.value = _uiState.value.copy(sharedDevice = value)
     }
 
+    fun updateBaseUrl(value: String) {
+        _uiState.value = _uiState.value.copy(
+            baseUrl = value,
+            baseUrlError = null,
+        )
+    }
+
+    fun saveBaseUrl() {
+        val state = _uiState.value
+        if (state.submitting) return
+        val normalized = repository.normalizeBaseUrl(state.baseUrl)
+        if (normalized == null) {
+            _uiState.value = state.copy(baseUrlError = INVALID_BASE_URL_MESSAGE)
+            return
+        }
+        repository.updateBaseUrl(normalized)
+        _uiState.value = _uiState.value.copy(
+            baseUrl = normalized,
+            currentBaseUrl = normalized,
+            baseUrlError = null,
+            user = null,
+            password = "",
+            errorMessage = null,
+            requestId = null,
+            fieldErrors = emptyMap(),
+        )
+        initialize()
+    }
+
     fun signIn() {
         val state = _uiState.value
         if (state.phase != AuthPhase.Login || state.submitting) return
+        val normalizedBaseUrl = repository.normalizeBaseUrl(state.baseUrl)
+        if (normalizedBaseUrl == null) {
+            _uiState.value = state.copy(
+                baseUrlError = INVALID_BASE_URL_MESSAGE,
+                errorMessage = null,
+                requestId = null,
+            )
+            return
+        }
+        val activeState = if (normalizedBaseUrl != state.currentBaseUrl) {
+            repository.updateBaseUrl(normalizedBaseUrl)
+            state.copy(
+                baseUrl = normalizedBaseUrl,
+                currentBaseUrl = normalizedBaseUrl,
+                baseUrlError = null,
+            )
+        } else {
+            state.copy(baseUrl = normalizedBaseUrl, baseUrlError = null)
+        }
         val errors = buildMap {
-            if (state.identifier.isBlank()) put("identifier", "Enter your email or mobile number.")
-            if (state.password.isBlank()) put("password", "Enter your password.")
+            if (activeState.identifier.isBlank()) {
+                put("identifier", "Enter your email or mobile number.")
+            }
+            if (activeState.password.isBlank()) put("password", "Enter your password.")
         }
         if (errors.isNotEmpty()) {
-            _uiState.value = state.copy(
+            _uiState.value = activeState.copy(
                 errorMessage = "Fix the highlighted fields.",
                 fieldErrors = errors,
             )
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(
+            _uiState.value = activeState.copy(
                 submitting = true,
                 errorMessage = null,
                 requestId = null,
@@ -136,9 +197,9 @@ class AuthViewModel(
             )
             try {
                 val user = repository.login(
-                    identifier = state.identifier,
-                    password = state.password,
-                    sharedDevice = state.sharedDevice,
+                    identifier = activeState.identifier,
+                    password = activeState.password,
+                    sharedDevice = activeState.sharedDevice,
                 )
                 _uiState.value = _uiState.value.copy(
                     phase = AuthPhase.SignedIn,
@@ -169,9 +230,19 @@ class AuthViewModel(
             try {
                 repository.logout()
             } finally {
-                _uiState.value = AuthUiState(phase = AuthPhase.Login)
+                val currentBaseUrl = repository.currentBaseUrl()
+                _uiState.value = AuthUiState(
+                    phase = AuthPhase.Login,
+                    baseUrl = currentBaseUrl,
+                    currentBaseUrl = currentBaseUrl,
+                )
             }
         }
+    }
+
+    companion object {
+        private const val INVALID_BASE_URL_MESSAGE =
+            "Enter a valid http:// or https:// server URL, for example http://10.0.2.2:3100/api/mobile/v1/."
     }
 }
 

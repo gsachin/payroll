@@ -48,6 +48,8 @@ fun accessibilitySpec(
             strings.password,
             strings.sharedDevice,
             strings.signIn,
+            strings.serverUrlLabel,
+            strings.saveServerUrl,
         ),
         liveStatusLabels = listOf(strings.couldNotConnect, strings.requestId),
     )

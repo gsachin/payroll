@@ -17,6 +17,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -34,6 +35,9 @@ import com.payroll.mobile.designsystem.PayrollTextField
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
+import com.payroll.mobile.designsystem.saveServerUrl
+import com.payroll.mobile.designsystem.serverUrlHelper
+import com.payroll.mobile.designsystem.serverUrlLabel
 import com.payroll.mobile.network.generated.Me
 
 @Composable
@@ -63,7 +67,11 @@ fun PayrollAuthApp(
             AuthPhase.StartupError -> StartupErrorScreen(
                 message = state.errorMessage ?: strings.couldNotStart,
                 requestId = state.requestId,
+                baseUrl = state.baseUrl,
+                baseUrlError = state.baseUrlError,
                 strings = strings,
+                onBaseUrlChange = viewModel::updateBaseUrl,
+                onSaveBaseUrl = viewModel::saveBaseUrl,
                 onRetry = viewModel::initialize,
             )
             AuthPhase.ForcedUpdate -> ForcedUpdateScreen(
@@ -78,6 +86,8 @@ fun PayrollAuthApp(
                 onPasswordChange = viewModel::updatePassword,
                 onSharedDeviceChange = viewModel::updateSharedDevice,
                 onSignIn = viewModel::signIn,
+                onBaseUrlChange = viewModel::updateBaseUrl,
+                onSaveBaseUrl = viewModel::saveBaseUrl,
             )
             AuthPhase.SignedIn -> {
                 val user = state.user
@@ -123,7 +133,11 @@ private fun CenteredMessage(
 private fun StartupErrorScreen(
     message: String,
     requestId: String?,
+    baseUrl: String,
+    baseUrlError: String?,
     strings: PayrollStrings,
+    onBaseUrlChange: (String) -> Unit,
+    onSaveBaseUrl: () -> Unit,
     onRetry: () -> Unit,
 ) {
     Column(
@@ -161,6 +175,45 @@ private fun StartupErrorScreen(
                 .payrollTalkBack(strings.tryAgain, role = Role.Button),
         ) {
             Text(strings.tryAgain)
+        }
+        Spacer(modifier = Modifier.height(24.dp))
+        ServerUrlEditor(
+            baseUrl = baseUrl,
+            baseUrlError = baseUrlError,
+            strings = strings,
+            onBaseUrlChange = onBaseUrlChange,
+            onSaveBaseUrl = onSaveBaseUrl,
+        )
+    }
+}
+
+@Composable
+private fun ServerUrlEditor(
+    baseUrl: String,
+    baseUrlError: String?,
+    strings: PayrollStrings,
+    onBaseUrlChange: (String) -> Unit,
+    onSaveBaseUrl: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        PayrollTextField(
+            value = baseUrl,
+            onValueChange = onBaseUrlChange,
+            label = strings.serverUrlLabel,
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            isError = baseUrlError != null,
+            supportingText = baseUrlError ?: strings.serverUrlHelper,
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        OutlinedButton(
+            onClick = onSaveBaseUrl,
+            modifier = Modifier
+                .fillMaxWidth()
+                .payrollButtonTarget()
+                .payrollTalkBack(strings.saveServerUrl, role = Role.Button),
+        ) {
+            Text(strings.saveServerUrl)
         }
     }
 }
@@ -208,6 +261,8 @@ fun LoginScreen(
     onPasswordChange: (String) -> Unit,
     onSharedDeviceChange: (Boolean) -> Unit,
     onSignIn: () -> Unit,
+    onBaseUrlChange: (String) -> Unit = {},
+    onSaveBaseUrl: () -> Unit = {},
 ) {
     Surface(
         modifier = Modifier.fillMaxSize(),
@@ -307,6 +362,14 @@ fun LoginScreen(
                 text = strings.loginHelper,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(24.dp))
+            ServerUrlEditor(
+                baseUrl = state.baseUrl,
+                baseUrlError = state.baseUrlError,
+                strings = strings,
+                onBaseUrlChange = onBaseUrlChange,
+                onSaveBaseUrl = onSaveBaseUrl,
             )
         }
     }

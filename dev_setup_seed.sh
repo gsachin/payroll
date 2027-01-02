@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Payroll ERP - dev machine setup, PostgreSQL 16 cluster, database migrate/seed,
-# web verification/build and Android tests/debug build for macOS, Linux and WSL.
+# Payroll ERP - dev machine setup, Docker Desktop PostgreSQL 16 container,
+# database migrate/seed, web verification/build and Android tests/debug build
+# for macOS, Linux and WSL.
 #
 # Native Windows: run dev_setup_seed.ps1 from PowerShell instead.
 #
 # The script is idempotent. It installs only missing prerequisites by default;
 # pass --upgrade to refresh managed tools and reinstall node_modules. It starts
-# a project-local PostgreSQL 16 cluster on port 55432 under .local/postgres and
-# never deletes database data or overwrites an existing .env.
+# a PostgreSQL 16 container in Docker on localhost:55440 (a non-default port
+# avoiding common 3000/5432/55432/55433 conflicts; override with ERP_PG_PORT
+# and ERP_WEB_PORT), seeds one account per user role, prints the credentials,
+# starts a Cloudflare quick tunnel to the web port and prints its public URL,
+# and never deletes database data or overwrites an existing .env.
 # ---------------------------------------------------------------------------
 set -Eeuo pipefail
 
@@ -17,12 +21,17 @@ ENV_FILE="$ROOT_DIR/.env"
 ENV_EXAMPLE="$ROOT_DIR/.env.example"
 ANDROID_DIR="$ROOT_DIR/android"
 LOCAL_DIR="$ROOT_DIR/.local"
-PGDATA="$LOCAL_DIR/postgres"
-PGLOG="$LOCAL_DIR/postgres.log"
-PGPORT="${ERP_PG_PORT:-55432}"
+PGPORT="${ERP_PG_PORT:-55440}"
+WEB_PORT="${ERP_WEB_PORT:-3100}"
+export PORT="$WEB_PORT"
+export ERP_WEB_PORT="$WEB_PORT"
 PGDATABASE="${ERP_PG_DATABASE:-erp}"
 PGUSER_LOCAL="${ERP_PG_USER:-$(id -un)}"
 MANAGED_DB_URL="postgresql://${PGUSER_LOCAL}@localhost:${PGPORT}/${PGDATABASE}"
+PG_CONTAINER="${ERP_PG_CONTAINER:-payroll-postgres}"
+PG_IMAGE="postgres:16-alpine"
+PG_VOLUME="payroll_pgdata"
+DEMO_PASSWORD="${SEED_DEMO_PASSWORD:-Payroll@123}"
 ANDROID_CMDLINE_TOOLS_VERSION="${ANDROID_CMDLINE_TOOLS_VERSION:-11076708}"
 COMPILE_SDK="36"
 
@@ -43,6 +52,8 @@ PG_RESTORE_BIN="${PG_RESTORE_BIN:-}"
 ANDROID_HOME="${ANDROID_HOME:-}"
 SDKMANAGER=""
 JAVA_HOME_DETECTED=""
+CLOUDFLARED_BIN=""
+CLOUDFLARE_URL=""
 
 if [ -t 1 ]; then
   BOLD="$(printf '\033[1m')"
@@ -66,10 +77,13 @@ usage() {
   cat <<'EOF'
 Usage: ./dev_setup_seed.sh [options]
 
-Checks the machine, installs missing prerequisites, starts a project-local
-PostgreSQL 16 cluster, creates .env with generated dev secrets if missing,
-runs Prisma migrations and seed, verifies the web app, and installs/configures
-the Android SDK, runs Android unit tests and assembles the debug APK.
+Checks the machine, installs missing prerequisites, starts a PostgreSQL 16
+container in Docker Desktop (or reuses payroll-postgres), creates .env with
+generated dev secrets if missing, runs Prisma migrations and seed (one
+account per user role), prints the credentials, verifies the web app, starts
+a Cloudflare quick tunnel to the web port and prints its public URL, and
+installs/configures the Android SDK, runs Android unit tests and assembles
+the debug APK.
 
 Options:
   --check                Report only; make no changes.
@@ -82,10 +96,14 @@ Options:
   -h, --help             Show this help.
 
 Local database:
-  Uses a project-local PostgreSQL 16 cluster under .local/postgres on
-  postgresql://localhost:55432/erp (dev-only trust auth on localhost).
-  Set TARGET_DATABASE_URL in .env (or the environment) to use your own
-  PostgreSQL 16 server instead. Tests need a role with CREATEDB.
+  Uses a PostgreSQL 16 container in Docker Desktop (container payroll-postgres,
+  image postgres:16-alpine, volume payroll_pgdata) published on
+  postgresql://127.0.0.1:55440/erp with dev-only trust auth. The web dev
+  server uses port 3100 (ERP_WEB_PORT) to avoid the commonly occupied 3000.
+  Existing containers are reused on the configured port (moved if needed with
+  the same data volume). Set ERP_PG_PORT/ERP_WEB_PORT/ERP_PG_USER/
+  ERP_PG_DATABASE or ERP_PG_CONTAINER to customize. Tests run
+  psql/pg_dump/pg_restore inside the container through wrappers in .local/bin.
 
 Supported:
   macOS (Homebrew), Debian/Ubuntu and Fedora Linux, and WSL.
@@ -226,6 +244,7 @@ tool_version() {
     npm) npm --version 2>/dev/null | sed 's/^/v/' ;;
     java) java -version 2>&1 | head -1 ;;
     psql) psql --version 2>/dev/null ;;
+    docker) docker --version 2>/dev/null ;;
     adb) adb version 2>/dev/null | head -1 ;;
     sdkmanager) "$SDKMANAGER" --version 2>/dev/null | head -1 ;;
     *) echo "" ;;
@@ -235,16 +254,12 @@ tool_version() {
 software_report() {
   section "Installed software (relevant to this repo)"
   SDKMANAGER="$(find_sdkmanager || true)"
-  local pg16_bin
-  pg16_bin="$(find_pg16_bin || true)"
   printf '%-14s %-48s %s\n' "Tool" "Path" "Version"
   printf '%-14s %-48s %s\n' "----" "----" "-------"
   local cmd path version
-  for cmd in git curl node npm java adb sdkmanager psql; do
+  for cmd in git curl node npm java adb sdkmanager docker; do
     if [ "$cmd" = "sdkmanager" ] && [ -n "$SDKMANAGER" ]; then
       printf '%-14s %-48s %s\n' "$cmd" "$SDKMANAGER" "present"
-    elif [ "$cmd" = "psql" ] && [ -n "$pg16_bin" ]; then
-      printf '%-14s %-48s %s\n' "psql16" "$pg16_bin/psql" "$("$pg16_bin/psql" --version 2>/dev/null | head -1)"
     elif have "$cmd"; then
       path="$(command -v "$cmd")"
       version="$(tool_version "$cmd" | tr -d '\r')"
@@ -253,9 +268,128 @@ software_report() {
       printf '%-14s %-48s %s\n' "$cmd" "-" "MISSING"
     fi
   done
+  if have docker; then
+    if docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
+      printf '%-14s %-48s %s\n' "docker-daemon" "Docker Desktop" "v$(docker info --format '{{.ServerVersion}}' 2>/dev/null)"
+    else
+      printf '%-14s %-48s %s\n' "docker-daemon" "Docker Desktop" "NOT RUNNING"
+    fi
+  fi
   if have brew; then
     printf '%-14s %-48s %s\n' "homebrew" "$(command -v brew)" "$(brew --version 2>/dev/null | head -1)"
   fi
+  local cloudflared
+  if cloudflared="$(find_cloudflared)"; then
+    printf '%-14s %-48s %s\n' "cloudflared" "$cloudflared" "$("$cloudflared" --version 2>/dev/null | head -1)"
+  else
+    printf '%-14s %-48s %s\n' "cloudflared" "-" "MISSING (will download)"
+  fi
+}
+
+find_cloudflared() {
+  if have cloudflared; then
+    command -v cloudflared
+    return 0
+  fi
+  local candidate
+  for candidate in \
+    "$LOCAL_DIR/bin/cloudflared" \
+    "$LOCAL_DIR/bin/cloudflared.exe" \
+    "$HOME/.local/bin/cloudflared" \
+    "/usr/local/bin/cloudflared" \
+    "/opt/homebrew/bin/cloudflared"; do
+    if [ -x "$candidate" ]; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+ensure_cloudflared() {
+  local found
+  if found="$(find_cloudflared)"; then
+    CLOUDFLARED_BIN="$found"
+    return 0
+  fi
+  warn "cloudflared is missing; downloading it into .local/bin."
+  mkdir -p "$LOCAL_DIR/bin"
+  local cf_os cf_arch asset target url
+  case "$(uname -s)" in
+    Darwin) cf_os="darwin" ;;
+    Linux) cf_os="linux" ;;
+    MINGW*|MSYS*|CYGWIN*) cf_os="windows" ;;
+    *) warn "Unsupported OS for cloudflared download: $(uname -s)"; return 1 ;;
+  esac
+  case "$(uname -m)" in
+    x86_64|amd64) cf_arch="amd64" ;;
+    aarch64|arm64) cf_arch="arm64" ;;
+    *) warn "Unsupported architecture for cloudflared download: $(uname -m)"; return 1 ;;
+  esac
+  if [ "$cf_os" = "windows" ]; then
+    asset="cloudflared-${cf_os}-${cf_arch}.exe"
+    target="$LOCAL_DIR/bin/cloudflared.exe"
+  else
+    asset="cloudflared-${cf_os}-${cf_arch}"
+    target="$LOCAL_DIR/bin/cloudflared"
+  fi
+  url="https://github.com/cloudflare/cloudflared/releases/latest/download/$asset"
+  info "Downloading $url"
+  curl -fL --retry 3 --connect-timeout 20 -o "$target" "$url"
+  chmod +x "$target"
+  CLOUDFLARED_BIN="$target"
+}
+
+start_cloudflare_tunnel() {
+  section "Cloudflare tunnel"
+  CLOUDFLARE_URL=""
+  if ! ensure_cloudflared; then
+    warn "cloudflared is unavailable; skipping Cloudflare quick tunnel."
+    return 0
+  fi
+  mkdir -p "$LOCAL_DIR"
+  local pid_file="$LOCAL_DIR/cloudflared.pid"
+  if [ -f "$pid_file" ]; then
+    local old_pid
+    old_pid="$(cat "$pid_file" 2>/dev/null || true)"
+    if [ -n "$old_pid" ] && kill -0 "$old_pid" 2>/dev/null; then
+      if ps -p "$old_pid" -o args= 2>/dev/null | grep -q cloudflared; then
+        info "Stopping previous cloudflared process (pid $old_pid)"
+        kill "$old_pid" 2>/dev/null || true
+        sleep 1
+      fi
+    fi
+  fi
+
+  local out_log="$LOCAL_DIR/cloudflared.out.log"
+  local err_log="$LOCAL_DIR/cloudflared.err.log"
+  : > "$out_log"
+  : > "$err_log"
+  info "Starting cloudflared quick tunnel -> http://localhost:$WEB_PORT"
+  nohup "$CLOUDFLARED_BIN" tunnel --url "http://localhost:$WEB_PORT" --no-autoupdate > "$out_log" 2> "$err_log" &
+  local proc_pid=$!
+  local i url=""
+  for i in $(seq 1 45); do
+    sleep 1
+    if ! kill -0 "$proc_pid" 2>/dev/null; then
+      break
+    fi
+    url="$(grep -hoE 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$out_log" "$err_log" 2>/dev/null | head -1 || true)"
+    if [ -n "$url" ]; then
+      break
+    fi
+  done
+  if [ -z "$url" ]; then
+    warn "Could not obtain a Cloudflare quick tunnel URL. Log: $err_log"
+    if kill -0 "$proc_pid" 2>/dev/null; then
+      kill "$proc_pid" 2>/dev/null || true
+    fi
+    return 0
+  fi
+  printf '%s\n' "$proc_pid" > "$pid_file"
+  printf '%s\n' "$url" > "$LOCAL_DIR/cloudflared.url"
+  CLOUDFLARE_URL="$url"
+  info "Cloudflare URL: $url"
 }
 
 env_get() {
@@ -345,6 +479,9 @@ validate_database_settings() {
   case "$port" in
     ''|*[!0-9]*) die "ERP_PG_PORT must be a numeric TCP port." ;;
   esac
+  case "$WEB_PORT" in
+    ''|*[!0-9]*) die "ERP_WEB_PORT must be a numeric TCP port." ;;
+  esac
   case "$db" in
     ''|*[!A-Za-z0-9_]*) die "ERP_PG_DATABASE must match [A-Za-z_][A-Za-z0-9_]*." ;;
   esac
@@ -431,12 +568,10 @@ check_readiness() {
   else
     warn "Node.js >=20.19 or npm is missing (package.json engines; .nvmrc uses 24)"
   fi
-  local pg16_bin
-  pg16_bin="$(find_pg16_bin || true)"
-  if [ -n "$pg16_bin" ]; then
-    info "PostgreSQL 16 tools: $pg16_bin"
+  if have docker; then
+    info "Docker CLI: $(docker --version)"
   else
-    warn "PostgreSQL 16 tools not found; the script will install postgresql@16"
+    warn "Docker is not installed; the script will install Docker Desktop / Docker Engine"
   fi
   if [ -d "$ROOT_DIR/node_modules" ]; then
     info "node_modules present"
@@ -470,15 +605,11 @@ check_readiness() {
   else
     warn "sdkmanager not found; the script will download the Android command-line tools"
   fi
-  if [ -n "$pg16_bin" ] && [ -f "$ENV_FILE" ]; then
-    local env_url
-    env_url="$(env_get TARGET_DATABASE_URL)"
-    if [ -n "$env_url" ]; then
-      if "$pg16_bin/psql" "$env_url" -X -tAc 'select 1' >/dev/null 2>&1; then
-        info "TARGET_DATABASE_URL is reachable"
-      else
-        warn "TARGET_DATABASE_URL is not reachable yet: $env_url"
-      fi
+  if have docker; then
+    if docker info --format '{{.ServerVersion}}' >/dev/null 2>&1; then
+      info "Docker daemon is running; TARGET_DATABASE_URL will use the managed container during setup"
+    else
+      warn "Docker daemon is not running; start Docker Desktop before setup"
     fi
   fi
   section "Check complete"
@@ -656,92 +787,278 @@ ensure_env_file() {
     env_set TARGET_DATABASE_URL "$MANAGED_DB_URL"
     info "Configured TARGET_DATABASE_URL=$MANAGED_DB_URL"
   fi
+  if [ -z "$(env_get SEED_DEMO_USERS)" ]; then
+    env_set SEED_DEMO_USERS true
+    info "Enabled dev demo users for seeding (SEED_DEMO_USERS=true)"
+  fi
+  if [ -z "$(env_get SEED_DEMO_PASSWORD)" ]; then
+    env_set SEED_DEMO_PASSWORD "$DEMO_PASSWORD"
+    info "Set SEED_DEMO_PASSWORD for dev demo users"
+  fi
+  DEMO_PASSWORD="$(env_get SEED_DEMO_PASSWORD)"
+  [ -n "$DEMO_PASSWORD" ] || DEMO_PASSWORD="Payroll@123"
   load_env_file
 }
 
-ensure_postgres16() {
-  section "PostgreSQL 16"
-  PG_BIN="$(find_pg16_bin || true)"
-  if [ -z "$PG_BIN" ]; then
-    warn "PostgreSQL 16 tools are missing; installing PostgreSQL 16."
+ensure_docker_running() {
+  section "Docker Desktop"
+  if ! have docker; then
+    warn "Docker is missing; installing Docker."
     if [ "$OS" = "macos" ]; then
-      brew_ensure_formula postgresql@16
+      brew_ensure_cask docker
+      export PATH="/Applications/Docker.app/Contents/Resources/bin:$PATH"
     elif have apt-get; then
-      confirm "Install PostgreSQL 16 with apt-get?" || die "PostgreSQL 16 install declined."
+      confirm "Install Docker Engine with apt-get?" || die "Docker install declined."
       run sudo apt-get update
-      run sudo apt-get install -y postgresql-16 postgresql-client-16 || true
+      run sudo apt-get install -y docker.io
     elif have dnf; then
-      confirm "Install PostgreSQL 16 with dnf?" || die "PostgreSQL 16 install declined."
-      run sudo dnf install -y postgresql16 postgresql16-contrib || true
+      confirm "Install Docker Engine with dnf?" || die "Docker install declined."
+      run sudo dnf install -y docker
     else
-      die "Install PostgreSQL 16 (server and client tools) and re-run."
+      die "Install Docker Desktop / Docker Engine and re-run."
     fi
-    PG_BIN="$(find_pg16_bin || true)"
   fi
-  [ -n "$PG_BIN" ] || die "PostgreSQL 16 tools were not found after installation. Install PostgreSQL 16 client/server tools and re-run."
+  have docker || die "Docker CLI was not found after installation."
 
-  export PATH="$PG_BIN:$PATH"
-  PSQL_BIN="$PG_BIN/psql"
-  PG_DUMP_BIN="$PG_BIN/pg_dump"
-  PG_RESTORE_BIN="$PG_BIN/pg_restore"
-  export PSQL_BIN PG_DUMP_BIN PG_RESTORE_BIN
-  local tool
-  for tool in psql initdb pg_ctl createdb pg_isready pg_dump pg_restore; do
-    [ -x "$PG_BIN/$tool" ] || die "Missing PostgreSQL 16 tool: $PG_BIN/$tool"
+  if ! docker info >/dev/null 2>&1; then
+    if [ "$OS" = "macos" ]; then
+      warn "Docker Desktop is not running; starting it."
+      open -a Docker >/dev/null 2>&1 || true
+    elif have systemctl; then
+      warn "Docker daemon is not running; trying to start it."
+      run sudo systemctl start docker >/dev/null 2>&1 || true
+    fi
+    local i
+    for i in $(seq 1 90); do
+      if docker info >/dev/null 2>&1; then
+        break
+      fi
+      sleep 2
+    done
+  fi
+  docker info >/dev/null 2>&1 || die "Docker daemon is not running. Start Docker Desktop and re-run."
+  info "Docker: $(docker --version)"
+}
+
+install_pg_client_wrappers() {
+  local bin_dir="$LOCAL_DIR/bin"
+  mkdir -p "$bin_dir"
+  local wrapper="$bin_dir/pg-docker-wrapper.sh"
+  cat > "$wrapper" <<EOF
+#!/usr/bin/env bash
+set -euo pipefail
+CONTAINER='${PG_CONTAINER}'
+DB_USER='${PGUSER_LOCAL}'
+ROOT_DIR='${ROOT_DIR}'
+
+extract_db() {
+  local value="\$1" rest db
+  case "\$value" in
+    postgres://*|postgresql://*)
+      rest="\${value#*://}"
+      case "\$rest" in
+        */*) rest="\${rest#*/}"; db="\${rest%%\?*}" ;;
+        *) db="postgres" ;;
+      esac
+      ;;
+    *) db="\$value" ;;
+  esac
+  printf '%s' "\${db:-postgres}"
+}
+
+copy_to_container() {
+  local host_path="\$1"
+  if [ ! -f "\$host_path" ]; then
+    printf '%s' "\$host_path"
+    return 0
+  fi
+  case "\$host_path" in
+    "\$ROOT_DIR"/*) printf '/work/%s' "\${host_path#\$ROOT_DIR/}" ;;
+    *)
+      local tmp
+      tmp="/tmp/payroll-wrapper-\$\$-\$RANDOM-\$(basename "\$host_path")"
+      docker cp "\$host_path" "\$CONTAINER:\$tmp" >/dev/null
+      printf '%s' "\$tmp"
+      ;;
+  esac
+}
+
+run_psql() {
+  local args=() db="postgres"
+  while [ "\$#" -gt 0 ]; do
+    case "\$1" in
+      --dbname) db="\$(extract_db "\$2")"; shift 2 ;;
+      --dbname=*) db="\$(extract_db "\${1#*=}")"; shift ;;
+      -d) db="\$(extract_db "\$2")"; shift 2 ;;
+      -d*) db="\$(extract_db "\${1#-d}")"; shift ;;
+      -h|--host|-p|--port|-U|--username) shift 2 ;;
+      --host=*|--port=*|--username=*) shift ;;
+      postgres://*|postgresql://*) db="\$(extract_db "\$1")"; shift ;;
+      -f|--file) args+=("\$1" "\$(copy_to_container "\$2")"); shift 2 ;;
+      --file=*) args+=("--file=\$(copy_to_container "\${1#--file=}")"); shift ;;
+      *) args+=("\$1"); shift ;;
+    esac
   done
-  info "psql: $("$PSQL_BIN" --version)"
+  exec docker exec -i "\$CONTAINER" psql -U "\$DB_USER" -d "\$db" "\${args[@]}"
+}
+
+run_pg_dump() {
+  local args=() db="postgres" out_file=""
+  while [ "\$#" -gt 0 ]; do
+    case "\$1" in
+      --dbname) db="\$(extract_db "\$2")"; shift 2 ;;
+      --dbname=*) db="\$(extract_db "\${1#*=}")"; shift ;;
+      -d) db="\$(extract_db "\$2")"; shift 2 ;;
+      -d*) db="\$(extract_db "\${1#-d}")"; shift ;;
+      --file|-f) out_file="\$2"; shift 2 ;;
+      --file=*) out_file="\${1#--file=}"; shift ;;
+      postgres://*|postgresql://*) db="\$(extract_db "\$1")"; shift ;;
+      *) args+=("\$1"); shift ;;
+    esac
+  done
+  if [ -n "\$out_file" ]; then
+    docker exec "\$CONTAINER" pg_dump -U "\$DB_USER" -d "\$db" "\${args[@]}" > "\$out_file"
+  else
+    exec docker exec "\$CONTAINER" pg_dump -U "\$DB_USER" -d "\$db" "\${args[@]}"
+  fi
+}
+
+run_pg_restore() {
+  local args=() db="postgres"
+  while [ "\$#" -gt 0 ]; do
+    case "\$1" in
+      --dbname) db="\$(extract_db "\$2")"; shift 2 ;;
+      --dbname=*) db="\$(extract_db "\${1#*=}")"; shift ;;
+      -d) db="\$(extract_db "\$2")"; shift 2 ;;
+      -d*) db="\$(extract_db "\${1#-d}")"; shift ;;
+      postgres://*|postgresql://*) db="\$(extract_db "\$1")"; shift ;;
+      -*) args+=("\$1"); shift ;;
+      *)
+        if [ -f "\$1" ]; then
+          args+=("\$(copy_to_container "\$1")")
+        else
+          args+=("\$1")
+        fi
+        shift
+        ;;
+    esac
+  done
+  exec docker exec "\$CONTAINER" pg_restore -U "\$DB_USER" -d "\$db" "\${args[@]}"
+}
+
+case "\$(basename "\$0")" in
+  psql*) run_psql "\$@" ;;
+  pg_dump*) run_pg_dump "\$@" ;;
+  pg_restore*) run_pg_restore "\$@" ;;
+  *) echo "Unsupported wrapper name: \$(basename "\$0")" >&2; exit 2 ;;
+esac
+EOF
+  chmod +x "$wrapper"
+  ln -sf "$wrapper" "$bin_dir/psql"
+  ln -sf "$wrapper" "$bin_dir/pg_dump"
+  ln -sf "$wrapper" "$bin_dir/pg_restore"
+  export PATH="$bin_dir:$PATH"
+  PSQL_BIN="$bin_dir/psql"
+  PG_DUMP_BIN="$bin_dir/pg_dump"
+  PG_RESTORE_BIN="$bin_dir/pg_restore"
+  export PSQL_BIN PG_DUMP_BIN PG_RESTORE_BIN
+  info "PostgreSQL client wrappers ready in $bin_dir (psql, pg_dump, pg_restore -> Docker container $PG_CONTAINER)"
 }
 
 managed_database_url() {
-  local url="${1:-}"
+  local url="${1:-}" rest host_port path_db port
   case "$url" in
-    "postgresql://localhost:${PGPORT}/${PGDATABASE}"|\
-    "postgresql://127.0.0.1:${PGPORT}/${PGDATABASE}"|\
-    "postgresql://${PGUSER_LOCAL}@localhost:${PGPORT}/${PGDATABASE}"|\
-    "postgresql://${PGUSER_LOCAL}@127.0.0.1:${PGPORT}/${PGDATABASE}") return 0 ;;
+    postgresql://*|postgres://*) ;;
+    *) return 1 ;;
+  esac
+  rest="${url#*://}"
+  rest="${rest#*@}"
+  case "$rest" in
+    */*) host_port="${rest%%/*}"; path_db="${rest#*/}"; path_db="${path_db%%\?*}" ;;
+    *) return 1 ;;
+  esac
+  [ "$path_db" = "$PGDATABASE" ] || return 1
+  port="${host_port##*:}"
+  [ "$port" = "$host_port" ] && port="5432"
+  case "${host_port%%:*}" in
+    localhost|127.0.0.1) ;;
+    *) return 1 ;;
+  esac
+  case "$port" in
+    5432|55432|55433|55440|"$PGPORT") return 0 ;;
     *) return 1 ;;
   esac
 }
 
-ensure_managed_cluster() {
+ensure_docker_postgres() {
   mkdir -p "$LOCAL_DIR"
-  if [ ! -s "$PGDATA/PG_VERSION" ]; then
-    info "Initializing project-local PostgreSQL 16 cluster at $PGDATA"
-    "$PG_BIN/initdb" -D "$PGDATA" -U "$PGUSER_LOCAL" \
-      --encoding=UTF8 --locale=C \
-      --auth-local=trust --auth-host=trust >/dev/null
-  fi
+  ensure_docker_running
 
-  if ! "$PG_BIN/pg_ctl" -D "$PGDATA" status >/dev/null 2>&1; then
-    info "Starting project-local PostgreSQL 16 on localhost:$PGPORT"
-    "$PG_BIN/pg_ctl" -D "$PGDATA" -l "$PGLOG" \
-      -o "-p $PGPORT -c listen_addresses=localhost" start >/dev/null
-  else
-    info "Project-local PostgreSQL 16 cluster already running"
+  local need_create=1
+  if docker inspect "$PG_CONTAINER" >/dev/null 2>&1; then
+    local port_info existing_port=""
+    port_info="$(docker port "$PG_CONTAINER" 5432/tcp 2>/dev/null | head -1 || true)"
+    if [ -n "$port_info" ]; then
+      existing_port="${port_info##*:}"
+    fi
+    local line
+    while IFS= read -r line; do
+      case "$line" in
+        POSTGRES_USER=*) PGUSER_LOCAL="${line#POSTGRES_USER=}" ;;
+        POSTGRES_DB=*) PGDATABASE="${line#POSTGRES_DB=}" ;;
+      esac
+    done < <(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$PG_CONTAINER")
+    if [ "$existing_port" != "$PGPORT" ]; then
+      info "Recreating container $PG_CONTAINER on free port $PGPORT (currently ${existing_port:-none}); data volume $PG_VOLUME is preserved"
+      run docker rm -f "$PG_CONTAINER" >/dev/null
+    else
+      need_create=0
+      if ! docker inspect -f '{{.State.Running}}' "$PG_CONTAINER" 2>/dev/null | grep -q true; then
+        info "Starting existing Docker container $PG_CONTAINER"
+        run docker start "$PG_CONTAINER" >/dev/null
+      else
+        info "Docker container $PG_CONTAINER already running on localhost:$PGPORT"
+      fi
+    fi
+  fi
+  if [ "$need_create" -eq 1 ]; then
+    info "Creating Docker Desktop PostgreSQL 16 container $PG_CONTAINER on localhost:$PGPORT"
+    docker volume create "$PG_VOLUME" >/dev/null 2>&1 || true
+    run docker run -d \
+      --name "$PG_CONTAINER" \
+      --restart unless-stopped \
+      -e "POSTGRES_USER=$PGUSER_LOCAL" \
+      -e "POSTGRES_DB=$PGDATABASE" \
+      -e "POSTGRES_PASSWORD=dev-only-password" \
+      -e "POSTGRES_HOST_AUTH_METHOD=trust" \
+      -p "127.0.0.1:${PGPORT}:5432" \
+      -v "${PG_VOLUME}:/var/lib/postgresql/data" \
+      -v "${ROOT_DIR}:/work" \
+      "$PG_IMAGE" >/dev/null
   fi
 
   local i ready=0
-  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30; do
-    if "$PG_BIN/pg_isready" -h localhost -p "$PGPORT" >/dev/null 2>&1; then
+  for i in $(seq 1 60); do
+    if docker exec "$PG_CONTAINER" pg_isready -U "$PGUSER_LOCAL" -d postgres >/dev/null 2>&1; then
       ready=1
       break
     fi
     sleep 1
   done
-  if [ "$ready" -ne 1 ]; then
-    warn "PostgreSQL log: $PGLOG"
-    die "Project-local PostgreSQL 16 did not become ready on port $PGPORT."
-  fi
+  [ "$ready" -eq 1 ] || die "PostgreSQL 16 container $PG_CONTAINER did not become ready on port $PGPORT."
 
   local exists
-  exists="$("$PSQL_BIN" -h localhost -p "$PGPORT" -d postgres -X -tAc \
-    "SELECT 1 FROM pg_database WHERE datname = '$PGDATABASE';" | tr -d '[:space:]')"
+  exists="$(docker exec "$PG_CONTAINER" psql -U "$PGUSER_LOCAL" -d postgres -X -tAc \
+    "SELECT 1 FROM pg_database WHERE datname = '$PGDATABASE';" 2>/dev/null | tr -d '[:space:]' || true)"
   if [ "$exists" != "1" ]; then
-    "$PG_BIN/createdb" -h localhost -p "$PGPORT" -U "$PGUSER_LOCAL" "$PGDATABASE"
+    run docker exec "$PG_CONTAINER" createdb -U "$PGUSER_LOCAL" "$PGDATABASE"
     info "Created database $PGDATABASE"
   else
     info "Database $PGDATABASE already exists"
   fi
+
+  MANAGED_DB_URL="postgresql://${PGUSER_LOCAL}@127.0.0.1:${PGPORT}/${PGDATABASE}"
+  install_pg_client_wrappers
 }
 
 validate_database_connection() {
@@ -760,36 +1077,20 @@ validate_database_connection() {
 }
 
 configure_database() {
-  section "Database cluster and migrations"
+  section "Database container and migrations"
   validate_database_settings
   local db_url="${TARGET_DATABASE_URL:-$MANAGED_DB_URL}"
 
   if managed_database_url "$db_url"; then
-    ensure_managed_cluster
+    ensure_docker_postgres
     db_url="$MANAGED_DB_URL"
     if [ "${TARGET_DATABASE_URL:-}" != "$db_url" ]; then
       env_set TARGET_DATABASE_URL "$db_url"
       export TARGET_DATABASE_URL="$db_url"
     fi
   else
-    local fallback_default=0
-    if [ "$db_url" = "postgresql://localhost:5432/erp" ] || [ "$db_url" = "postgresql://127.0.0.1:5432/erp" ]; then
-      local version_num=""
-      version_num="$("$PSQL_BIN" "$db_url" -X -tAc 'SHOW server_version_num;' 2>/dev/null | tr -d '[:space:]' || true)"
-      if [ -z "$version_num" ] || [ "$version_num" -lt 160000 ] || [ "$version_num" -ge 170000 ]; then
-        fallback_default=1
-      fi
-    elif ! "$PSQL_BIN" "$db_url" -X -tAc 'select 1' >/dev/null 2>&1; then
-      die "Cannot connect to TARGET_DATABASE_URL. Start that PostgreSQL 16 server or set TARGET_DATABASE_URL in .env."
-    fi
-    if [ "$fallback_default" -eq 1 ]; then
-      warn "TARGET_DATABASE_URL points at the unreachable or non-PostgreSQL-16 .env.example default localhost:5432."
-      warn "Switching .env to the project-local PostgreSQL 16 cluster on port $PGPORT."
-      env_set TARGET_DATABASE_URL "$MANAGED_DB_URL"
-      db_url="$MANAGED_DB_URL"
-      export TARGET_DATABASE_URL="$db_url"
-      ensure_managed_cluster
-    fi
+    ensure_docker_postgres
+    die "TARGET_DATABASE_URL points at a custom server ($db_url). The dev setup script now uses Docker Desktop PostgreSQL; clear TARGET_DATABASE_URL in .env to use the managed container."
   fi
 
   export TARGET_DATABASE_URL="$db_url"
@@ -1107,16 +1408,45 @@ print_summary() {
   if [ -n "${TARGET_DATABASE_URL:-}" ]; then
     display_url="$(printf '%s' "$TARGET_DATABASE_URL" | sed -E 's#(://[^:/@]+):[^@]*@#\1:***@#')"
   fi
-  printf 'Web dev server:  cd %s && npm run dev\n' "$ROOT_DIR"
-  printf 'Web URL:         http://localhost:3000\n'
+  printf 'Web dev server:  cd %s && npm run dev   # port %s\n' "$ROOT_DIR" "$WEB_PORT"
+  printf 'Web URL:         http://localhost:%s\n' "$WEB_PORT"
+  if [ -n "$CLOUDFLARE_URL" ]; then
+    printf 'Cloudflare URL:  %s\n' "$CLOUDFLARE_URL"
+    printf 'Cloudflare login: %s/login\n' "$CLOUDFLARE_URL"
+  else
+    warn "Cloudflare quick tunnel URL unavailable (see .local/cloudflared.err.log)."
+  fi
   if [ "$SKIP_DB" -eq 0 ]; then
     printf 'PostgreSQL:      %s\n' "${display_url:-see .env}"
+    printf 'Docker:          container %s (%s)\n' "$PG_CONTAINER" "$PG_IMAGE"
     printf 'PSQL_BIN:        %s\n' "${PSQL_BIN:-psql}"
+    case "$(env_get SEED_DEMO_USERS)" in
+      true|1)
+        local seed_password
+        seed_password="$(env_get SEED_DEMO_PASSWORD)"
+        [ -n "$seed_password" ] || seed_password="$DEMO_PASSWORD"
+        printf '\nSeeded dev credentials (one per user type):\n'
+        printf '  %-12s %-30s %-12s %s\n' "Role" "Email" "Mobile" "Password"
+        printf '  %-12s %-30s %-12s %s\n' "----" "-----" "------" "--------"
+        printf '  %-12s %-30s %-12s %s\n' "SUPER_ADMIN" "superadmin@payroll.local" "9000000001" "$seed_password"
+        printf '  %-12s %-30s %-12s %s\n' "ADMIN" "admin@payroll.local" "9000000002" "$seed_password"
+        printf '  %-12s %-30s %-12s %s\n' "SUPERVISOR" "supervisor@payroll.local" "9000000003" "$seed_password"
+        printf '  %-12s %-30s %-12s %s\n' "EMPLOYEE" "employee@payroll.local" "9000000004" "$seed_password"
+        printf '  %-12s %-30s %-12s %s\n' "VIEWER" "viewer@payroll.local" "9000000005" "$seed_password"
+        ;;
+    esac
     if [ -n "$(env_get SEED_ADMIN_EMAIL)" ]; then
       printf 'Seed admin:      %s (from .env)\n' "$(env_get SEED_ADMIN_EMAIL)"
-    else
-      printf 'Seed admin:      none; set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env, then run npm run db:seed\n'
     fi
+    printf '\nPlatform endpoints:\n'
+    printf '  Web:           http://localhost:%s\n' "$WEB_PORT"
+    printf '  Web login:     http://localhost:%s/login\n' "$WEB_PORT"
+    printf '  Android API:   http://10.0.2.2:%s/api/mobile/v1/ (emulator)\n' "$WEB_PORT"
+    printf '  Android API:   http://<this-machine-LAN-IP>:%s/api/mobile/v1/ (physical device, macOS/Linux/WSL)\n' "$WEB_PORT"
+    if [ -n "$CLOUDFLARE_URL" ]; then
+      printf '  Android API:   %s/api/mobile/v1/ (Cloudflare tunnel)\n' "$CLOUDFLARE_URL"
+    fi
+    printf '  Android build: cd android && ./gradlew testDebugUnitTest :app:assembleDebug --console=plain\n'
   else
     warn "Database setup, migrations, seed and npm test were skipped."
   fi
@@ -1132,7 +1462,7 @@ print_summary() {
   else
     warn "Android setup skipped."
   fi
-  printf '\nDev-only note: the local PostgreSQL cluster uses trust auth on localhost:%s\n' "$PGPORT"
+  printf '\nDev-only note: the Docker Desktop PostgreSQL container %s uses trust auth on localhost:%s\n' "$PG_CONTAINER" "$PGPORT"
   printf 'and generated dev secrets in .env. Do not treat local checks as staging or production evidence.\n'
 }
 
@@ -1153,7 +1483,6 @@ main() {
   install_node_deps
 
   if [ "$SKIP_DB" -eq 0 ]; then
-    ensure_postgres16
     configure_database
   else
     warn "Database setup skipped (--skip-db)."
@@ -1175,6 +1504,7 @@ main() {
     validate_android_build
   fi
 
+  start_cloudflare_tunnel
   print_summary
 }
 

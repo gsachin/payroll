@@ -46,6 +46,7 @@ import com.payroll.mobile.network.generated.Me
 import com.payroll.mobile.designsystem.PayrollStrings
 import com.payroll.mobile.designsystem.payrollButtonTarget
 import com.payroll.mobile.designsystem.payrollTalkBack
+import com.payroll.mobile.designsystem.meTab
 
 @Composable
 fun SettingsRoute(

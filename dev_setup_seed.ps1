@@ -5,14 +5,22 @@
 
 .DESCRIPTION
   Checks the machine, installs missing prerequisites with winget, starts a
-  project-local PostgreSQL 16 cluster on port 55432, creates .env with
-  generated dev secrets if missing, runs Prisma migrations and seed, verifies
-  the web app, and installs/configures the Android SDK, runs Android unit
-  tests and assembles the debug APK.
+  PostgreSQL 16 container in Docker Desktop on localhost:55440 (a non-default
+  port that avoids common 3000/5432/55432/55433 conflicts; configurable with
+  ERP_PG_PORT/ERP_WEB_PORT), creates .env with generated dev
+  secrets if missing, runs Prisma migrations and seed (including one account
+  for each user role), prints the seeded credentials, verifies the web app,
+  starts the Next.js web server in the background (dev mode by default; use
+  -WebMode start to serve the production build) and waits until it responds,
+  starts a Cloudflare quick tunnel to the web port and prints its public URL,
+  and installs/configures the Android SDK, runs Android unit tests and
+  assembles the debug APK.
 
   The script is idempotent. It installs only missing prerequisites by default;
   use -Upgrade to upgrade managed tools and reinstall node_modules. It never
-  deletes database data or overwrites an existing .env.
+  deletes database data or overwrites an existing .env. A web server started
+  by this script is tracked in .local\\web.pid and restarted on the next run;
+  an already-running server on the port is reused after a health check.
 
 .PARAMETER Check
   Report only; make no changes.
@@ -26,11 +34,18 @@
 .PARAMETER SkipDb
   Do not start/use PostgreSQL, migrate/seed, or run DB tests.
 
+.PARAMETER SkipWeb
+  Do not start the Next.js web server or the Cloudflare quick tunnel.
+
 .PARAMETER SkipAndroid
   Do not install or configure the Android SDK.
 
 .PARAMETER SkipAndroidBuild
   Configure Android but do not run Gradle tests/build.
+
+.PARAMETER WebMode
+  Web server mode to launch in the background: dev (default, hot reload) or
+  start (serve the production build from npm run build).
 
 .PARAMETER WithEmulator
   Install an API 36 emulator image and create an AVD.
@@ -47,8 +62,11 @@ param(
     [switch]$Yes,
     [switch]$Upgrade,
     [switch]$SkipDb,
+    [switch]$SkipWeb,
     [switch]$SkipAndroid,
     [switch]$SkipAndroidBuild,
+    [ValidateSet("dev", "start")]
+    [string]$WebMode = "dev",
     [switch]$WithEmulator
 )
 
@@ -60,25 +78,39 @@ $EnvFile = Join-Path $RootDir ".env"
 $EnvExample = Join-Path $RootDir ".env.example"
 $AndroidDir = Join-Path $RootDir "android"
 $LocalDir = Join-Path $RootDir ".local"
-$PgData = Join-Path $LocalDir "postgres"
-$PgLog = Join-Path $LocalDir "postgres.log"
-$PgPort = if ($env:ERP_PG_PORT) { $env:ERP_PG_PORT } else { "55432" }
+$PgPort = if ($env:ERP_PG_PORT) { $env:ERP_PG_PORT } else { "55440" }
+$WebPort = if ($env:ERP_WEB_PORT) { $env:ERP_WEB_PORT } else { "3100" }
 $PgDatabase = if ($env:ERP_PG_DATABASE) { $env:ERP_PG_DATABASE } else { "erp" }
 $PgUserLocal = if ($env:ERP_PG_USER) { $env:ERP_PG_USER } else { $env:USERNAME }
 $ManagedDbUrl = "postgresql://$([uri]::EscapeDataString($PgUserLocal))@localhost:$PgPort/$PgDatabase"
+$DockerContainer = if ($env:ERP_PG_CONTAINER) { $env:ERP_PG_CONTAINER } else { "payroll-postgres" }
+$DockerImage = "postgres:16-alpine"
+$DockerVolume = "payroll_pgdata"
+$DemoPassword = if ($env:SEED_DEMO_PASSWORD) { $env:SEED_DEMO_PASSWORD } else { "Payroll@123" }
 $CmdlineToolsVersion = if ($env:ANDROID_CMDLINE_TOOLS_VERSION) { $env:ANDROID_CMDLINE_TOOLS_VERSION } else { "11076708" }
 
 $script:PgBin = $null
 $script:PsqlExe = $null
+$script:PgDumpExe = $null
+$script:PgRestoreExe = $null
 $script:SdkRoot = $null
 $script:SdkManager = $null
 $script:CompileSdk = "36"
 $script:JavaHome = $null
+$script:CloudflareUrl = $null
+$script:WebPid = $null
+$script:WebReused = $false
 
 if ($PgPort -notmatch '^\d+$') {
     Write-Host "[error] ERP_PG_PORT must be a numeric TCP port." -ForegroundColor Red
     exit 1
 }
+if ($WebPort -notmatch '^\d+$') {
+    Write-Host "[error] ERP_WEB_PORT must be a numeric TCP port." -ForegroundColor Red
+    exit 1
+}
+$env:PORT = $WebPort
+$env:ERP_WEB_PORT = $WebPort
 if ($PgDatabase -notmatch '^[A-Za-z_][A-Za-z0-9_]*$') {
     Write-Host "[error] ERP_PG_DATABASE must match [A-Za-z_][A-Za-z0-9_]*." -ForegroundColor Red
     exit 1
@@ -137,6 +169,7 @@ function Get-ToolVersion([string]$Name) {
             "npm" { return ("v" + ((& npm --version 2>&1) | Select-Object -First 1)) }
             "java" { return (& $env:ComSpec /d /c "java -version 2>&1" | Select-Object -First 1) }
             "psql" { return ((& psql --version 2>&1) | Select-Object -First 1) }
+            "docker" { return ((& docker --version 2>&1) | Select-Object -First 1) }
             "adb" { return ((& adb version 2>&1) | Select-Object -First 1) }
             default { return "" }
         }
@@ -207,7 +240,7 @@ function Show-SoftwareReport {
     Write-Section "Installed software (relevant to this repo)"
     Write-Host ("{0,-14} {1,-52} {2}" -f "Tool", "Path", "Version")
     Write-Host ("{0,-14} {1,-52} {2}" -f "----", "----", "-------")
-    foreach ($name in @("git", "curl.exe", "node", "npm", "java", "adb", "psql")) {
+    foreach ($name in @("git", "curl.exe", "node", "npm", "java", "adb", "docker")) {
         $cmd = Get-Command $name -ErrorAction SilentlyContinue
         if ($cmd) {
             $version = Get-ToolVersion $name
@@ -216,11 +249,20 @@ function Show-SoftwareReport {
             Write-Host ("{0,-14} {1,-52} {2}" -f $name, "-", "MISSING")
         }
     }
-    $pgBin = Find-Pg16Bin
-    if ($pgBin) {
-        Write-Host ("{0,-14} {1,-52} {2}" -f "psql16", (Join-Path $pgBin "psql.exe"), "present")
+    if (Test-Command "docker") {
+        $dockerServer = (Invoke-Capture -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}") -AllowFailure)
+        if ($dockerServer.Code -eq 0) {
+            Write-Host ("{0,-14} {1,-52} {2}" -f "docker-daemon", "Docker Desktop", ("v" + $dockerServer.Output))
+        } else {
+            Write-Host ("{0,-14} {1,-52} {2}" -f "docker-daemon", "Docker Desktop", "NOT RUNNING")
+        }
+    }
+    $cloudflared = Get-CloudflaredExe
+    if ($cloudflared) {
+        $cfVersion = (Invoke-Capture -FilePath $cloudflared -Arguments @("--version") -AllowFailure).Output
+        Write-Host ("{0,-14} {1,-52} {2}" -f "cloudflared", $cloudflared, $cfVersion)
     } else {
-        Write-Host ("{0,-14} {1,-52} {2}" -f "psql16", "-", "MISSING")
+        Write-Host ("{0,-14} {1,-52} {2}" -f "cloudflared", "-", "MISSING (will download)")
     }
     $sdkManager = Find-SdkManagerPath
     if ($sdkManager) {
@@ -228,6 +270,241 @@ function Show-SoftwareReport {
     } else {
         Write-Host ("{0,-14} {1,-52} {2}" -f "sdkmanager", "-", "MISSING")
     }
+}
+
+function Get-CloudflaredExe {
+    if (Test-Command "cloudflared") {
+        $cmd = Get-Command "cloudflared" -ErrorAction SilentlyContinue
+        if ($cmd) { return $cmd.Source }
+    }
+    $candidates = @()
+    if ($env:LOCALAPPDATA) { $candidates += (Join-Path $env:LOCALAPPDATA "Programs\cloudflared\cloudflared.exe") }
+    if ($env:ProgramFiles) { $candidates += (Join-Path $env:ProgramFiles "cloudflared\cloudflared.exe") }
+    if (${env:ProgramFiles(x86)}) { $candidates += (Join-Path ${env:ProgramFiles(x86)} "cloudflared\cloudflared.exe") }
+    $candidates += (Join-Path $LocalDir "bin\cloudflared.exe")
+    foreach ($candidate in $candidates) {
+        if ($candidate -and (Test-Path $candidate)) { return $candidate }
+    }
+    return $null
+}
+
+function Ensure-Cloudflared {
+    $exe = Get-CloudflaredExe
+    if ($exe) { return $exe }
+    Write-Warn "cloudflared is missing; downloading it into .local\bin."
+    $binDir = Join-Path $LocalDir "bin"
+    New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+    $target = Join-Path $binDir "cloudflared.exe"
+    $asset = if ($env:PROCESSOR_ARCHITECTURE -eq "ARM64") { "cloudflared-windows-arm64.exe" } else { "cloudflared-windows-amd64.exe" }
+    $url = "https://github.com/cloudflare/cloudflared/releases/latest/download/$asset"
+    Write-Info "Downloading $url"
+    Invoke-WebRequest -Uri $url -OutFile $target -UseBasicParsing
+    if (-not (Test-Path $target) -or (Get-Item $target).Length -le 0) {
+        Write-Warn "Failed to download cloudflared from $url"
+        return $null
+    }
+    return $target
+}
+
+function Start-DetachedProcess {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [string[]]$Arguments = @(),
+        [Parameter(Mandatory = $true)][string]$OutLog,
+        [Parameter(Mandatory = $true)][string]$ErrLog,
+        [string]$WorkingDirectory = $RootDir
+    )
+    # ShellExecute (no Start-Process redirection) so the detached process does not
+    # inherit the caller's stdout/stderr pipes and keep a pipeline open.
+    $quoted = @('"' + $FilePath + '"')
+    foreach ($argument in $Arguments) {
+        if ($argument -match '[\s"]') {
+            $quoted += ('"' + ($argument -replace '"', '\"') + '"')
+        } else {
+            $quoted += $argument
+        }
+    }
+    $commandLine = ($quoted -join ' ') + (' > "' + $OutLog + '" 2> "' + $ErrLog + '"')
+    return Start-Process -FilePath $env:ComSpec -ArgumentList ('/d /s /c "' + $commandLine + '"') -WorkingDirectory $WorkingDirectory -PassThru -WindowStyle Hidden
+}
+
+function Get-ListeningProcessIds([int]$Port) {
+    $ids = @()
+    $connections = @(Get-NetTCPConnection -State Listen -LocalPort $Port -ErrorAction SilentlyContinue)
+    foreach ($connection in $connections) {
+        if ($connection.OwningProcess -and ($ids -notcontains [int]$connection.OwningProcess)) {
+            $ids += [int]$connection.OwningProcess
+        }
+    }
+    return $ids
+}
+
+function Test-WebResponding([string]$Url) {
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $response = Invoke-WebRequest -Uri $Url -Method Get -TimeoutSec 5 -UseBasicParsing
+        return ($response.StatusCode -ge 200 -and $response.StatusCode -lt 400)
+    } catch {
+        return $false
+    } finally {
+        $ErrorActionPreference = $old
+    }
+}
+
+function Stop-ManagedWebServer {
+    $pidFile = Join-Path $LocalDir "web.pid"
+    if (-not (Test-Path $pidFile)) { return }
+    $pidText = (Get-Content -Path $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+    if ($pidText -match '^\d+$') {
+        $oldPid = [int]$pidText
+        $oldProc = Get-Process -Id $oldPid -ErrorAction SilentlyContinue
+        $oldInfo = Get-CimInstance Win32_Process -Filter ("ProcessId={0}" -f $oldPid) -ErrorAction SilentlyContinue
+        if ($oldProc -and $oldInfo -and ($oldInfo.CommandLine -match 'run-next\.mjs')) {
+            Write-Info ("Stopping previous web server process (pid {0})" -f $oldPid)
+            & taskkill.exe /PID $oldPid /T /F 2>&1 | Out-Null
+            for ($i = 0; $i -lt 20; $i++) {
+                Start-Sleep -Milliseconds 250
+                if ((Get-ListeningProcessIds ([int]$WebPort)).Count -eq 0) { break }
+            }
+        }
+    }
+    Remove-Item -Path $pidFile -Force -ErrorAction SilentlyContinue
+}
+
+function Start-WebServer {
+    Write-Section "Web server"
+    if ($SkipWeb) {
+        Write-Warn "Web server start skipped (-SkipWeb)."
+        return
+    }
+    New-Item -ItemType Directory -Path $LocalDir -Force | Out-Null
+    $healthUrl = "http://localhost:$WebPort/login"
+    $listeners = @(Get-ListeningProcessIds ([int]$WebPort))
+    if ($listeners.Count -gt 0) {
+        $names = @()
+        foreach ($ownedPid in $listeners) {
+            $proc = Get-Process -Id $ownedPid -ErrorAction SilentlyContinue
+            if ($proc) { $names += ("{0} (pid {1})" -f $proc.ProcessName, $ownedPid) }
+        }
+        $ownerText = if ($names.Count -gt 0) { $names -join ", " } else { "another process" }
+        if (Test-WebResponding $healthUrl) {
+            $script:WebPid = $listeners[0]
+            $script:WebReused = $true
+            Write-Warn ("Port {0} is already served by {1} and responds at {2}; reusing it (not managed by this script)." -f $WebPort, $ownerText, $healthUrl)
+            return
+        }
+        Fail ("Port {0} is already in use by {1} and does not respond at {2}. Stop that process or set ERP_WEB_PORT to a free port." -f $WebPort, $ownerText, $healthUrl)
+    }
+
+    $mode = if ($WebMode -eq "start") { "start" } else { "dev" }
+    $outLog = Join-Path $LocalDir "web.out.log"
+    $errLog = Join-Path $LocalDir "web.err.log"
+    foreach ($logFile in @($outLog, $errLog)) {
+        if (Test-Path $logFile) { Remove-Item -Path $logFile -Force -ErrorAction SilentlyContinue }
+    }
+    $nodeCmd = Get-Command "node" -ErrorAction SilentlyContinue
+    if (-not $nodeCmd) { Fail "node was not found on PATH." }
+    Write-Info ("Starting web server ({0}) on http://localhost:{1}" -f $mode, $WebPort)
+    $proc = Start-DetachedProcess -FilePath $nodeCmd.Source -Arguments @("scripts/run-next.mjs", $mode) -OutLog $outLog -ErrLog $errLog -WorkingDirectory $RootDir
+    $pidFile = Join-Path $LocalDir "web.pid"
+    Set-Content -Path $pidFile -Value $proc.Id -Encoding ascii
+
+    $ready = $false
+    for ($i = 0; $i -lt 90; $i++) {
+        Start-Sleep -Seconds 1
+        if ($proc.HasExited) { break }
+        if (Test-WebResponding $healthUrl) { $ready = $true; break }
+    }
+    if (-not $ready) {
+        $errTail = if (Test-Path $errLog) { (Get-Content -Path $errLog -ErrorAction SilentlyContinue | Select-Object -Last 20) -join "`n" } else { "" }
+        $outTail = if (Test-Path $outLog) { (Get-Content -Path $outLog -ErrorAction SilentlyContinue | Select-Object -Last 20) -join "`n" } else { "" }
+        & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null
+        Remove-Item -Path $pidFile -Force -ErrorAction SilentlyContinue
+        Fail ("Web server did not become ready at {0} within 90s.`n--- .local\web.err.log ---`n{1}`n--- .local\web.out.log ---`n{2}" -f $healthUrl, $errTail, $outTail)
+    }
+    $script:WebPid = $proc.Id
+    Write-Info ("Web server ready: {0} (pid {1}, {2} mode)" -f $healthUrl, $proc.Id, $mode)
+}
+
+function Start-CloudflareTunnel {
+    Write-Section "Cloudflare tunnel"
+    $script:CloudflareUrl = $null
+    if ($SkipWeb) {
+        Write-Warn "Cloudflare quick tunnel skipped because -SkipWeb was set."
+        return
+    }
+    if (-not (Test-WebResponding ("http://localhost:{0}/login" -f $WebPort))) {
+        Write-Warn ("Cloudflare quick tunnel skipped because nothing responds at http://localhost:{0}/login." -f $WebPort)
+        return
+    }
+    try {
+        $exe = Ensure-Cloudflared
+    } catch {
+        Write-Warn ("Cloudflared setup failed: " + $_.Exception.Message)
+        return
+    }
+    if (-not $exe) {
+        Write-Warn "cloudflared is unavailable; skipping Cloudflare quick tunnel."
+        return
+    }
+    New-Item -ItemType Directory -Path $LocalDir -Force | Out-Null
+
+    $pidFile = Join-Path $LocalDir "cloudflared.pid"
+    if (Test-Path $pidFile) {
+        $oldPidText = (Get-Content -Path $pidFile -ErrorAction SilentlyContinue | Select-Object -First 1)
+        if ($oldPidText -match '^\d+$') {
+            $oldProc = Get-Process -Id ([int]$oldPidText) -ErrorAction SilentlyContinue
+            $oldInfo = Get-CimInstance Win32_Process -Filter ("ProcessId={0}" -f [int]$oldPidText) -ErrorAction SilentlyContinue
+            if ($oldProc -and $oldInfo -and ($oldInfo.CommandLine -match 'cloudflared')) {
+                Write-Info ("Stopping previous cloudflared process (pid {0})" -f $oldProc.Id)
+                & taskkill.exe /PID $oldProc.Id /T /F 2>&1 | Out-Null
+                Start-Sleep -Milliseconds 500
+            }
+        }
+    }
+
+    $outLog = Join-Path $LocalDir "cloudflared.out.log"
+    $errLog = Join-Path $LocalDir "cloudflared.err.log"
+    foreach ($logFile in @($outLog, $errLog)) {
+        if (Test-Path $logFile) { Remove-Item -Path $logFile -Force -ErrorAction SilentlyContinue }
+    }
+
+    $targetUrl = "http://localhost:$WebPort"
+    Write-Info "Starting cloudflared quick tunnel -> $targetUrl"
+    $proc = Start-DetachedProcess -FilePath $exe -Arguments @("tunnel", "--url", $targetUrl, "--no-autoupdate") -OutLog $outLog -ErrLog $errLog -WorkingDirectory $RootDir
+
+    $url = $null
+    for ($i = 0; $i -lt 45; $i++) {
+        Start-Sleep -Seconds 1
+        if ($proc.HasExited) { break }
+        foreach ($logFile in @($outLog, $errLog)) {
+            if (-not (Test-Path $logFile)) { continue }
+            try {
+                $text = Get-Content -Path $logFile -Raw -ErrorAction SilentlyContinue
+            } catch {
+                $text = $null
+            }
+            if ($text -and ($text -match 'https://[a-zA-Z0-9-]+\.trycloudflare\.com')) {
+                $url = $Matches[0]
+                break
+            }
+        }
+        if ($url) { break }
+    }
+
+    if (-not $url) {
+        Write-Warn ("Could not obtain a Cloudflare quick tunnel URL. Log: " + $errLog)
+        if (-not $proc.HasExited) {
+            & taskkill.exe /PID $proc.Id /T /F 2>&1 | Out-Null
+        }
+        return
+    }
+
+    Set-Content -Path $pidFile -Value $proc.Id -Encoding ascii
+    Set-Content -Path (Join-Path $LocalDir "cloudflared.url") -Value $url -Encoding ascii
+    $script:CloudflareUrl = $url
+    Write-Info "Cloudflare URL: $url"
 }
 
 function Get-EnvValue([string]$Key) {
@@ -327,6 +604,16 @@ function Ensure-EnvFile {
         Set-EnvValue "TARGET_DATABASE_URL" $ManagedDbUrl
         Write-Info "Configured TARGET_DATABASE_URL=$ManagedDbUrl"
     }
+    if ([string]::IsNullOrEmpty((Get-EnvValue "SEED_DEMO_USERS"))) {
+        Set-EnvValue "SEED_DEMO_USERS" "true"
+        Write-Info "Enabled dev demo users for seeding (SEED_DEMO_USERS=true)"
+    }
+    if ([string]::IsNullOrEmpty((Get-EnvValue "SEED_DEMO_PASSWORD"))) {
+        Set-EnvValue "SEED_DEMO_PASSWORD" $DemoPassword
+        Write-Info "Set SEED_DEMO_PASSWORD for dev demo users"
+    }
+    $script:DemoPassword = Get-EnvValue "SEED_DEMO_PASSWORD"
+    if ([string]::IsNullOrEmpty($DemoPassword)) { $script:DemoPassword = "Payroll@123" }
     Import-EnvFile
 }
 
@@ -496,30 +783,262 @@ function Invoke-ExternalSoft {
     }
 }
 
-function Ensure-Postgres16 {
-    Write-Section "PostgreSQL 16"
-    $script:PgBin = Find-Pg16Bin
-    if (-not $script:PgBin) {
-        Write-Warn "PostgreSQL 16 tools are missing; installing PostgreSQL 16."
-        Install-WingetPackage "PostgreSQL.PostgreSQL.16" "PostgreSQL 16"
-        Update-SessionPath
-        $script:PgBin = Find-Pg16Bin
-    }
-    if (-not $script:PgBin) {
-        Fail "PostgreSQL 16 tools were not found after installation. Install PostgreSQL 16 (including client tools) and re-run."
-    }
-    $script:PsqlExe = Join-Path $script:PgBin "psql.exe"
-    foreach ($tool in @("psql.exe", "initdb.exe", "pg_ctl.exe", "createdb.exe", "pg_isready.exe", "pg_dump.exe", "pg_restore.exe")) {
-        if (-not (Test-Path (Join-Path $script:PgBin $tool))) {
-            Fail "Missing PostgreSQL 16 tool: $(Join-Path $script:PgBin $tool)"
+function Ensure-DockerRunning {
+    Write-Section "Docker Desktop"
+    if (-not (Test-Command "docker")) {
+        # Docker Desktop may already be installed but its bin directory is not on PATH yet.
+        $possibleDocker = @(
+            (Join-Path $env:ProgramFiles "Docker\Docker\resources\bin\docker.exe"),
+            (Join-Path ${env:ProgramFiles(x86)} "Docker\Docker\resources\bin\docker.exe"),
+            (Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\resources\bin\docker.exe")
+        ) | Where-Object { $_ -and (Test-Path $_) }
+        if ($possibleDocker) {
+            $binDir = Split-Path $possibleDocker[0] -Parent
+            $env:Path = $binDir + ";" + $env:Path
         }
     }
-    $env:Path = $script:PgBin + ";" + $env:Path
+    if (-not (Test-Command "docker")) {
+        Write-Warn "Docker Desktop is missing; installing Docker Desktop with winget."
+        Install-WingetPackage "Docker.DockerDesktop" "Docker Desktop"
+        Update-SessionPath
+        foreach ($dockerBin in @(
+            (Join-Path $env:ProgramFiles "Docker\Docker\resources\bin"),
+            (Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\resources\bin")
+        )) {
+            if (Test-Path (Join-Path $dockerBin "docker.exe")) {
+                $env:Path = $dockerBin + ";" + $env:Path
+            }
+        }
+    }
+    if (-not (Test-Command "docker")) {
+        Fail "Docker CLI was not found after installing Docker Desktop. Sign out/in or restart, then re-run."
+    }
+    Write-Info ("docker: " + (Invoke-Capture -FilePath "docker" -Arguments @("--version")).Output)
+    $probe = Invoke-Capture -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}") -AllowFailure
+    if ($probe.Code -ne 0) {
+        $desktopExe = @(
+            (Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"),
+            (Join-Path $env:LOCALAPPDATA "Programs\DockerDesktop\Docker Desktop.exe")
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+        if ($desktopExe) {
+            Write-Warn "Docker Desktop is not running; starting it."
+            Start-Process -FilePath $desktopExe | Out-Null
+        } else {
+            Write-Warn "Docker daemon is not running; waiting for it."
+        }
+        for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 2
+            $probe = Invoke-Capture -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}") -AllowFailure
+            if ($probe.Code -eq 0) { break }
+        }
+    }
+    if ($probe.Code -ne 0) {
+        Fail "Docker Desktop is not running. Start Docker Desktop and re-run."
+    }
+    Write-Info ("Docker daemon is running (server " + $probe.Output + ")")
+}
+
+function Install-PgClientWrappers {
+    $binDir = Join-Path $LocalDir "bin"
+    New-Item -ItemType Directory -Path $binDir -Force | Out-Null
+    $csc = @(
+        (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
+        (Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe")
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $csc) {
+        Fail "Could not find csc.exe to build the PostgreSQL client wrappers."
+    }
+    $escape = {
+        param([string]$Value)
+        $Value.Replace("\", "\\").Replace('"', '\"')
+    }
+    $rootLiteral = & $escape $RootDir
+    $containerLiteral = & $escape $DockerContainer
+    $userLiteral = & $escape $PgUserLocal
+    $csharp = @"
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+class PgDockerWrapper {
+    const string Container = "$containerLiteral";
+    const string DbUser = "$userLiteral";
+    const string RootDir = "$rootLiteral";
+
+    static string Quote(string value) {
+        if (value.Length > 0 && value.IndexOfAny(new char[] { ' ', '\t', '"' }) < 0) return value;
+        StringBuilder sb = new StringBuilder("\"");
+        int slashes = 0;
+        foreach (char c in value) {
+            if (c == '\\') { slashes++; }
+            else if (c == '"') {
+                sb.Append('\\', slashes * 2 + 1);
+                sb.Append('"');
+                slashes = 0;
+            } else {
+                if (slashes > 0) { sb.Append('\\', slashes); }
+                sb.Append(c);
+                slashes = 0;
+            }
+        }
+        if (slashes > 0) { sb.Append('\\', slashes * 2); }
+        sb.Append('"');
+        return sb.ToString();
+    }
+
+    static int RunDocker(List<string> args, string stdoutFile) {
+        ProcessStartInfo psi = new ProcessStartInfo();
+        psi.FileName = "docker.exe";
+        List<string> quoted = new List<string>();
+        foreach (string a in args) { quoted.Add(Quote(a)); }
+        psi.Arguments = string.Join(" ", quoted.ToArray());
+        psi.UseShellExecute = false;
+        if (stdoutFile != null) { psi.RedirectStandardOutput = true; }
+        Process p = Process.Start(psi);
+        if (stdoutFile != null) {
+            using (Stream output = p.StandardOutput.BaseStream)
+            using (FileStream file = File.Create(stdoutFile)) {
+                output.CopyTo(file);
+            }
+        }
+        p.WaitForExit();
+        return p.ExitCode;
+    }
+
+    static string ExtractDb(string value, string fallback) {
+        if (value == null) return fallback;
+        if (value.StartsWith("postgres://") || value.StartsWith("postgresql://")) {
+            int scheme = value.IndexOf("://");
+            int slash = value.IndexOf('/', scheme + 3);
+            if (slash < 0) return "postgres";
+            int query = value.IndexOf('?', slash + 1);
+            string db = query < 0 ? value.Substring(slash + 1) : value.Substring(slash + 1, query - slash - 1);
+            return db.Length == 0 ? "postgres" : Uri.UnescapeDataString(db);
+        }
+        return value;
+    }
+
+    static string CopyToContainer(string hostPath) {
+        if (!File.Exists(hostPath)) return hostPath;
+        string full = Path.GetFullPath(hostPath);
+        string rootFull = Path.GetFullPath(RootDir).TrimEnd('\\') + "\\";
+        if (full.StartsWith(rootFull, StringComparison.OrdinalIgnoreCase)) {
+            return "/work/" + full.Substring(rootFull.Length).Replace('\\', '/');
+        }
+        string tmp = "/tmp/payroll-wrapper-" + Guid.NewGuid().ToString("N") + "-" + Path.GetFileName(hostPath);
+        RunDocker(new List<string> { "cp", hostPath, Container + ":" + tmp }, null);
+        return tmp;
+    }
+
+    static int RunPsql(string[] args) {
+        List<string> rest = new List<string>();
+        string db = "postgres";
+        int i = 0;
+        while (i < args.Length) {
+            string a = args[i];
+            if ((a == "--dbname" || a == "-d") && i + 1 < args.Length) {
+                db = ExtractDb(args[i + 1], db); i += 2; continue;
+            }
+            if (a.StartsWith("--dbname=")) { db = ExtractDb(a.Substring(9), db); i++; continue; }
+            if (a.StartsWith("-d") && a.Length > 2) { db = ExtractDb(a.Substring(2), db); i++; continue; }
+            if ((a == "-h" || a == "--host" || a == "-p" || a == "--port" || a == "-U" || a == "--username") && i + 1 < args.Length) {
+                i += 2; continue;
+            }
+            if (a.StartsWith("--host=") || a.StartsWith("--port=") || a.StartsWith("--username=")) { i++; continue; }
+            if (a.StartsWith("postgres://") || a.StartsWith("postgresql://")) { db = ExtractDb(a, db); i++; continue; }
+            if ((a == "-f" || a == "--file") && i + 1 < args.Length) {
+                rest.Add(a); rest.Add(CopyToContainer(args[i + 1])); i += 2; continue;
+            }
+            if (a.StartsWith("--file=")) { rest.Add("--file=" + CopyToContainer(a.Substring(7))); i++; continue; }
+            rest.Add(a); i++;
+        }
+        List<string> dockerArgs = new List<string> { "exec", "-i", Container, "psql", "-U", DbUser, "-d", db };
+        dockerArgs.AddRange(rest);
+        return RunDocker(dockerArgs, null);
+    }
+
+    static int RunPgDump(string[] args) {
+        List<string> rest = new List<string>();
+        string db = "postgres";
+        string outFile = null;
+        int i = 0;
+        while (i < args.Length) {
+            string a = args[i];
+            if ((a == "--dbname" || a == "-d") && i + 1 < args.Length) {
+                db = ExtractDb(args[i + 1], db); i += 2; continue;
+            }
+            if (a.StartsWith("--dbname=")) { db = ExtractDb(a.Substring(9), db); i++; continue; }
+            if (a.StartsWith("-d") && a.Length > 2) { db = ExtractDb(a.Substring(2), db); i++; continue; }
+            if ((a == "--file" || a == "-f") && i + 1 < args.Length) { outFile = args[i + 1]; i += 2; continue; }
+            if (a.StartsWith("--file=")) { outFile = a.Substring(7); i++; continue; }
+            if (a.StartsWith("postgres://") || a.StartsWith("postgresql://")) { db = ExtractDb(a, db); i++; continue; }
+            rest.Add(a); i++;
+        }
+        List<string> dockerArgs = new List<string> { "exec", Container, "pg_dump", "-U", DbUser, "-d", db };
+        dockerArgs.AddRange(rest);
+        if (outFile != null) { return RunDocker(dockerArgs, outFile); }
+        return RunDocker(dockerArgs, null);
+    }
+
+    static int RunPgRestore(string[] args) {
+        List<string> rest = new List<string>();
+        string db = "postgres";
+        int i = 0;
+        while (i < args.Length) {
+            string a = args[i];
+            if ((a == "--dbname" || a == "-d") && i + 1 < args.Length) {
+                db = ExtractDb(args[i + 1], db); i += 2; continue;
+            }
+            if (a.StartsWith("--dbname=")) { db = ExtractDb(a.Substring(9), db); i++; continue; }
+            if (a.StartsWith("-d") && a.Length > 2) { db = ExtractDb(a.Substring(2), db); i++; continue; }
+            if (a.StartsWith("postgres://") || a.StartsWith("postgresql://")) { db = ExtractDb(a, db); i++; continue; }
+            if (!a.StartsWith("-") && File.Exists(a)) { rest.Add(CopyToContainer(a)); i++; continue; }
+            rest.Add(a); i++;
+        }
+        List<string> dockerArgs = new List<string> { "exec", Container, "pg_restore", "-U", DbUser, "-d", db };
+        dockerArgs.AddRange(rest);
+        return RunDocker(dockerArgs, null);
+    }
+
+    static int Main(string[] args) {
+        string exe = Path.GetFileNameWithoutExtension(Process.GetCurrentProcess().MainModule.FileName).ToLowerInvariant();
+        if (exe == "psql") return RunPsql(args);
+        if (exe == "pg_dump") return RunPgDump(args);
+        if (exe == "pg_restore") return RunPgRestore(args);
+        Console.Error.WriteLine("Unsupported wrapper name: " + exe);
+        return 2;
+    }
+}
+"@
+    $source = Join-Path $binDir "pg-wrapper.cs"
+    $exe = Join-Path $binDir "pg-wrapper.exe"
+    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+    [IO.File]::WriteAllText($source, $csharp, $utf8NoBom)
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        & $csc /nologo /target:exe /out:$exe $source | Out-Host
+        $code = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $old
+    }
+    if ($code -ne 0 -or -not (Test-Path $exe)) {
+        Fail "Failed to compile the PostgreSQL Docker client wrappers."
+    }
+    foreach ($name in @("psql.exe", "pg_dump.exe", "pg_restore.exe")) {
+        Copy-Item -Path $exe -Destination (Join-Path $binDir $name) -Force
+    }
+    $script:PgBin = $binDir
+    $script:PsqlExe = Join-Path $binDir "psql.exe"
+    $script:PgDumpExe = Join-Path $binDir "pg_dump.exe"
+    $script:PgRestoreExe = Join-Path $binDir "pg_restore.exe"
+    $env:Path = $binDir + ";" + $env:Path
     $env:PSQL_BIN = $script:PsqlExe
-    $env:PG_DUMP_BIN = Join-Path $script:PgBin "pg_dump.exe"
-    $env:PG_RESTORE_BIN = Join-Path $script:PgBin "pg_restore.exe"
-    $version = (Invoke-Capture -FilePath $script:PsqlExe -Arguments @("--version")).Output
-    Write-Info ("psql: " + $version)
+    $env:PG_DUMP_BIN = $script:PgDumpExe
+    $env:PG_RESTORE_BIN = $script:PgRestoreExe
+    Write-Info "PostgreSQL client wrappers ready in $binDir (psql, pg_dump, pg_restore -> Docker container $DockerContainer)"
 }
 
 function Test-PsqlConnection([string]$Url) {
@@ -533,70 +1052,90 @@ function Invoke-PsqlScalar([string]$Url, [string]$Sql) {
 }
 
 function Test-ManagedDatabaseUrl([string]$Url) {
-    $encodedUser = [uri]::EscapeDataString($PgUserLocal)
-    $candidates = @(
-        $ManagedDbUrl,
-        "postgresql://127.0.0.1:$PgPort/$PgDatabase",
-        "postgresql://localhost:$PgPort/$PgDatabase",
-        "postgresql://$encodedUser@127.0.0.1:$PgPort/$PgDatabase"
-    )
-    return ($candidates -contains $Url)
+    if ([string]::IsNullOrWhiteSpace($Url)) { return $true }
+    try {
+        $uri = [uri]$Url
+    } catch {
+        return $false
+    }
+    if ($uri.Scheme -ne "postgresql") { return $false }
+    if ($uri.Host -ne "localhost" -and $uri.Host -ne "127.0.0.1") { return $false }
+    $pathDb = $uri.AbsolutePath.Trim("/")
+    if ($pathDb -ne $PgDatabase) { return $false }
+    return ($uri.Port -eq 5432 -or $uri.Port -eq 55432 -or $uri.Port -eq 55433 -or $uri.Port -eq 55440 -or $uri.Port -eq [int]$PgPort)
 }
 
-function Ensure-ManagedCluster {
+function Ensure-DockerPostgres {
     New-Item -ItemType Directory -Path $LocalDir -Force | Out-Null
-    $initdb = Join-Path $script:PgBin "initdb.exe"
-    $pgCtl = Join-Path $script:PgBin "pg_ctl.exe"
-    $pgIsReady = Join-Path $script:PgBin "pg_isready.exe"
-    $createdb = Join-Path $script:PgBin "createdb.exe"
+    Ensure-DockerRunning
 
-    if (-not (Test-Path (Join-Path $PgData "PG_VERSION"))) {
-        Write-Info "Initializing project-local PostgreSQL 16 cluster at $PgData"
-        Invoke-External -FilePath $initdb -Arguments @(
-            "-D", $PgData,
-            "-U", $PgUserLocal,
-            "--encoding=UTF8",
-            "--locale=C",
-            "--auth-local=trust",
-            "--auth-host=trust"
-        )
+    $exists = (Invoke-Capture -FilePath "docker" -Arguments @("inspect", $DockerContainer) -AllowFailure).Code -eq 0
+    if ($exists) {
+        $portInfo = (Invoke-Capture -FilePath "docker" -Arguments @("inspect", "-f", "{{json .HostConfig.PortBindings}}", $DockerContainer) -AllowFailure).Output.Trim()
+        $existingPort = $null
+        if ($portInfo -match '"HostPort"\s*:\s*"(\d+)"') { $existingPort = $Matches[1] }
+        $envLines = (Invoke-Capture -FilePath "docker" -Arguments @("inspect", "-f", "{{range .Config.Env}}{{println .}}{{end}}", $DockerContainer)).Output -split "`r?`n"
+        foreach ($line in $envLines) {
+            if ($line -match '^POSTGRES_USER=(.+)$') { $script:PgUserLocal = $Matches[1].Trim() }
+            if ($line -match '^POSTGRES_DB=(.+)$') { $script:PgDatabase = $Matches[1].Trim() }
+        }
+        if ($existingPort -ne $PgPort) {
+            Write-Info "Recreating container $DockerContainer on free port $PgPort (currently $existingPort); data volume $DockerVolume is preserved"
+            Invoke-External -FilePath "docker" -Arguments @("rm", "-f", $DockerContainer)
+            $exists = $false
+        } else {
+            $running = (Invoke-Capture -FilePath "docker" -Arguments @("inspect", "-f", "{{.State.Running}}", $DockerContainer)).Output.Trim()
+            if ($running -ne "true") {
+                Write-Info "Starting existing Docker container $DockerContainer"
+                Invoke-External -FilePath "docker" -Arguments @("start", $DockerContainer)
+            } else {
+                Write-Info "Docker container $DockerContainer already running on localhost:$PgPort"
+            }
+        }
     }
-
-    if ((Invoke-ExternalSoft -FilePath $pgCtl -Arguments @("-D", $PgData, "status") -Quiet) -ne 0) {
-        Write-Info "Starting project-local PostgreSQL 16 on localhost:$PgPort"
-        Invoke-External -FilePath $pgCtl -Arguments @(
-            "-D", $PgData,
-            "-l", $PgLog,
-            "-o", "-p $PgPort -c listen_addresses=localhost",
-            "start"
+    if (-not $exists) {
+        Write-Info "Creating Docker Desktop PostgreSQL 16 container $DockerContainer on localhost:$PgPort"
+        [void](Invoke-Capture -FilePath "docker" -Arguments @("volume", "create", $DockerVolume) -AllowFailure)
+        Invoke-External -FilePath "docker" -Arguments @(
+            "run", "-d",
+            "--name", $DockerContainer,
+            "--restart", "unless-stopped",
+            "-e", "POSTGRES_USER=$PgUserLocal",
+            "-e", "POSTGRES_DB=$PgDatabase",
+            "-e", "POSTGRES_PASSWORD=dev-only-password",
+            "-e", "POSTGRES_HOST_AUTH_METHOD=trust",
+            "-p", "127.0.0.1:${PgPort}:5432",
+            "-v", "${DockerVolume}:/var/lib/postgresql/data",
+            "-v", "${RootDir}:/work",
+            $DockerImage
         )
-    } else {
-        Write-Info "Project-local PostgreSQL 16 cluster already running"
     }
 
     $ready = $false
-    for ($i = 0; $i -lt 30; $i++) {
-        if ((Invoke-ExternalSoft -FilePath $pgIsReady -Arguments @("-h", "localhost", "-p", $PgPort) -Quiet) -eq 0) {
+    for ($i = 0; $i -lt 60; $i++) {
+        if ((Invoke-Capture -FilePath "docker" -Arguments @("exec", $DockerContainer, "pg_isready", "-U", $PgUserLocal, "-d", "postgres") -AllowFailure).Code -eq 0) {
             $ready = $true
             break
         }
         Start-Sleep -Seconds 1
     }
     if (-not $ready) {
-        Write-Warn "PostgreSQL log: $PgLog"
-        Fail "Project-local PostgreSQL 16 did not become ready on port $PgPort."
+        Fail "PostgreSQL 16 container $DockerContainer did not become ready on port $PgPort."
     }
 
-    $existsRes = Invoke-Capture -FilePath $script:PsqlExe -Arguments @(
-        "-h", "localhost", "-p", $PgPort, "-d", "postgres", "-X", "-tAc",
+    $existsRes = Invoke-Capture -FilePath "docker" -Arguments @(
+        "exec", $DockerContainer, "psql", "-U", $PgUserLocal, "-d", "postgres", "-X", "-tAc",
         "SELECT 1 FROM pg_database WHERE datname = '$PgDatabase';"
     )
     if ($existsRes.Output.Trim() -ne "1") {
-        Invoke-External -FilePath $createdb -Arguments @("-h", "localhost", "-p", $PgPort, "-U", $PgUserLocal, $PgDatabase)
+        Invoke-External -FilePath "docker" -Arguments @("exec", $DockerContainer, "createdb", "-U", $PgUserLocal, $PgDatabase)
         Write-Info "Created database $PgDatabase"
     } else {
         Write-Info "Database $PgDatabase already exists"
     }
+
+    $script:ManagedDbUrl = "postgresql://$([uri]::EscapeDataString($PgUserLocal))@127.0.0.1:$PgPort/$PgDatabase"
+    Install-PgClientWrappers
 }
 
 function Validate-DatabaseConnection([string]$Url) {
@@ -613,40 +1152,20 @@ function Validate-DatabaseConnection([string]$Url) {
 }
 
 function Configure-Database {
-    Write-Section "Database cluster and migrations"
+    Write-Section "Database container and migrations"
     $dbUrl = Get-ConfiguredValue "TARGET_DATABASE_URL"
     if ([string]::IsNullOrEmpty($dbUrl)) { $dbUrl = $ManagedDbUrl }
 
     if (Test-ManagedDatabaseUrl $dbUrl) {
-        Ensure-ManagedCluster
-        $dbUrl = $ManagedDbUrl
+        Ensure-DockerPostgres
+        $dbUrl = $script:ManagedDbUrl
         if ((Get-EnvValue "TARGET_DATABASE_URL") -ne $dbUrl) {
             Set-EnvValue "TARGET_DATABASE_URL" $dbUrl
         }
         $env:TARGET_DATABASE_URL = $dbUrl
     } else {
-        $useFallback = $false
-        $isDefaultUrl = ($dbUrl -eq "postgresql://localhost:5432/erp" -or $dbUrl -eq "postgresql://127.0.0.1:5432/erp")
-        if ($isDefaultUrl) {
-            $res = Invoke-Capture -FilePath $script:PsqlExe -Arguments @($dbUrl, "-X", "-tAc", "SHOW server_version_num;") -AllowFailure
-            $num = 0
-            if ($res.Code -eq 0) {
-                [void][int]::TryParse($res.Output.Trim(), [ref]$num)
-            }
-            if ($num -lt 160000 -or $num -ge 170000) {
-                $useFallback = $true
-            }
-        } elseif (-not (Test-PsqlConnection $dbUrl)) {
-            Fail "Cannot connect to TARGET_DATABASE_URL. Start that PostgreSQL 16 server or set TARGET_DATABASE_URL in .env."
-        }
-        if ($useFallback) {
-            Write-Warn "TARGET_DATABASE_URL points at the unreachable or non-PostgreSQL-16 .env.example default localhost:5432."
-            Write-Warn "Switching .env to the project-local PostgreSQL 16 cluster on port $PgPort."
-            Set-EnvValue "TARGET_DATABASE_URL" $ManagedDbUrl
-            $dbUrl = $ManagedDbUrl
-            $env:TARGET_DATABASE_URL = $dbUrl
-            Ensure-ManagedCluster
-        }
+        Ensure-DockerPostgres
+        Fail "TARGET_DATABASE_URL points at a custom server ($dbUrl). The dev setup script now uses Docker Desktop PostgreSQL; clear TARGET_DATABASE_URL in .env to use the managed container."
     }
 
     $env:TARGET_DATABASE_URL = $dbUrl
@@ -1017,9 +1536,8 @@ function Check-Readiness {
     } else {
         Write-Warn "Node.js >=20.19 or npm is missing (package.json engines; .nvmrc uses 24)"
     }
-    $pgBin = Find-Pg16Bin
-    if ($pgBin) { Write-Info "PostgreSQL 16 tools: $pgBin" }
-    else { Write-Warn "PostgreSQL 16 tools not found; the script will install PostgreSQL 16" }
+    if (Test-Command "docker") { Write-Info ("Docker CLI: " + (Invoke-Capture -FilePath "docker" -Arguments @("--version") -AllowFailure).Output) }
+    else { Write-Warn "Docker Desktop is missing; the script will install it with winget" }
     if (Test-Path (Join-Path $RootDir "node_modules")) { Write-Info "node_modules present" }
     else { Write-Warn "node_modules is missing; npm ci will run" }
     if (Test-Path (Join-Path $AndroidDir "gradlew.bat")) { Write-Info "Android Gradle wrapper present" }
@@ -1034,13 +1552,15 @@ function Check-Readiness {
     else { Write-Warn "Java 17+ is missing (found $javaMajor)" }
     if (Find-SdkManagerPath) { Write-Info "sdkmanager found" }
     else { Write-Warn "sdkmanager not found; the script will download the Android command-line tools" }
-    if ($pgBin -and (Test-Path $EnvFile)) {
+    if (Test-Command "docker") {
         $envUrl = Get-EnvValue "TARGET_DATABASE_URL"
         if ($envUrl) {
-            $script:PgBin = $pgBin
-            $script:PsqlExe = Join-Path $pgBin "psql.exe"
-            if (Test-PsqlConnection $envUrl) { Write-Info "TARGET_DATABASE_URL is reachable" }
-            else { Write-Warn "TARGET_DATABASE_URL is not reachable yet: $envUrl" }
+            $server = (Invoke-Capture -FilePath "docker" -Arguments @("info", "--format", "{{.ServerVersion}}") -AllowFailure)
+            if ($server.Code -eq 0) {
+                Write-Info "Docker Desktop is running; TARGET_DATABASE_URL will use the managed container during setup: $envUrl"
+            } else {
+                Write-Warn "Docker Desktop is not running; start it before setup."
+            }
         }
     }
     Write-Section "Check complete"
@@ -1053,17 +1573,57 @@ function Show-Summary {
     if ($displayUrl) {
         $displayUrl = $displayUrl -replace '(://[^:/@]+):[^@]*@', '$1:***@'
     }
-    Write-Host ("Web dev server:  cd {0}; npm run dev" -f $RootDir)
-    Write-Host "Web URL:         http://localhost:3000"
+    if ($SkipWeb) {
+        Write-Warn ("Web server not started (-SkipWeb). Start it manually: cd {0}; npm run dev   # port {1}" -f $RootDir, $WebPort)
+    } elseif ($script:WebReused) {
+        Write-Host ("Web server:      already running on port {0} (pid {1}; not managed by this script)" -f $WebPort, $script:WebPid)
+    } elseif ($script:WebPid) {
+        $modeLabel = if ($WebMode -eq "start") { "production" } else { "dev" }
+        Write-Host ("Web server:      running in background ({0} mode, pid {1})" -f $modeLabel, $script:WebPid)
+        Write-Host ("Web logs:        {0}, {1}" -f (Join-Path $LocalDir "web.out.log"), (Join-Path $LocalDir "web.err.log"))
+        Write-Host ("Web PID file:    {0}" -f (Join-Path $LocalDir "web.pid"))
+        Write-Host ("Manual dev:      cd {0}; npm run dev   # port {1}" -f $RootDir, $WebPort)
+    } else {
+        Write-Host ("Web dev server:  cd {0}; npm run dev   # port {1}" -f $RootDir, $WebPort)
+    }
+    Write-Host ("Web URL:         http://localhost:{0}" -f $WebPort)
+    if ($script:CloudflareUrl) {
+        Write-Host ("Cloudflare URL:  {0}" -f $script:CloudflareUrl)
+        Write-Host ("Cloudflare login: {0}/login" -f $script:CloudflareUrl)
+    } elseif (-not $SkipWeb) {
+        Write-Warn "Cloudflare quick tunnel URL unavailable (see .local\cloudflared.err.log)."
+    }
     if (-not $SkipDb) {
         Write-Host ("PostgreSQL:      {0}" -f $(if ($displayUrl) { $displayUrl } else { "see .env" }))
+        Write-Host ("Docker:          container {0} ({1})" -f $DockerContainer, $DockerImage)
         Write-Host ("PSQL_BIN:        {0}" -f $script:PsqlExe)
+        if ((Get-EnvValue "SEED_DEMO_USERS") -match '^(true|1)$') {
+            $seedPassword = Get-EnvValue "SEED_DEMO_PASSWORD"
+            if ([string]::IsNullOrEmpty($seedPassword)) { $seedPassword = $DemoPassword }
+            Write-Host ""
+            Write-Host "Seeded dev credentials (one per user type):"
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "Role", "Email", "Mobile", "Password")
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "----", "-----", "------", "--------")
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "SUPER_ADMIN", "superadmin@payroll.local", "9000000001", $seedPassword)
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "ADMIN", "admin@payroll.local", "9000000002", $seedPassword)
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "SUPERVISOR", "supervisor@payroll.local", "9000000003", $seedPassword)
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "EMPLOYEE", "employee@payroll.local", "9000000004", $seedPassword)
+            Write-Host ("  {0,-12} {1,-30} {2,-12} {3}" -f "VIEWER", "viewer@payroll.local", "9000000005", $seedPassword)
+        }
         $seedEmail = Get-EnvValue "SEED_ADMIN_EMAIL"
         if ($seedEmail) {
             Write-Host ("Seed admin:      {0} (from .env)" -f $seedEmail)
-        } else {
-            Write-Host "Seed admin:      none; set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD in .env, then run npm run db:seed"
         }
+        Write-Host ""
+        Write-Host "Platform endpoints:"
+        Write-Host ("  Web:           http://localhost:{0}" -f $WebPort)
+        Write-Host ("  Web login:     http://localhost:{0}/login" -f $WebPort)
+        Write-Host ("  Android API:   http://10.0.2.2:{0}/api/mobile/v1/ (emulator)" -f $WebPort)
+        Write-Host ("  Android API:   http://<this-machine-LAN-IP>:{0}/api/mobile/v1/ (physical device, Windows)" -f $WebPort)
+        if ($script:CloudflareUrl) {
+            Write-Host ("  Android API:   {0}/api/mobile/v1/ (Cloudflare tunnel)" -f $script:CloudflareUrl)
+        }
+        Write-Host "  Android build: cd android; .\gradlew.bat testDebugUnitTest :app:assembleDebug --console=plain"
     } else {
         Write-Warn "Database setup, migrations, seed and npm test were skipped."
     }
@@ -1080,7 +1640,7 @@ function Show-Summary {
         Write-Warn "Android setup skipped."
     }
     Write-Host ""
-    Write-Host ("Dev-only note: the local PostgreSQL cluster uses trust auth on localhost:{0}" -f $PgPort)
+    Write-Host ("Dev-only note: the Docker Desktop PostgreSQL container {0} uses trust auth on localhost:{1}" -f $DockerContainer, $PgPort)
     Write-Host "and generated dev secrets in .env. Do not treat local checks as staging or production evidence."
 }
 
@@ -1100,7 +1660,6 @@ Ensure-EnvFile
 Install-NodeDeps
 
 if (-not $SkipDb) {
-    Ensure-Postgres16
     Configure-Database
 } else {
     Write-Warn "Database setup skipped (-SkipDb)."
@@ -1115,11 +1674,20 @@ if (-not $SkipAndroid) {
     Validate-AndroidProject
 }
 
+if (-not $SkipWeb) {
+    Stop-ManagedWebServer
+}
+
 Run-WebChecks
+
+if (-not $SkipWeb) {
+    Start-WebServer
+}
 
 if ((-not $SkipAndroid) -and (-not $SkipAndroidBuild)) {
     Build-Android
     Validate-AndroidBuild
 }
 
+Start-CloudflareTunnel
 Show-Summary

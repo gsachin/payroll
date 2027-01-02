@@ -1,5 +1,6 @@
 package com.payroll.mobile.feature.auth
 
+import com.payroll.mobile.network.ApiBaseUrl
 import com.payroll.mobile.network.ApiClient
 import com.payroll.mobile.network.ApiException
 import com.payroll.mobile.network.AuthTokens
@@ -7,11 +8,27 @@ import com.payroll.mobile.network.TokenStorage
 import com.payroll.mobile.network.generated.AppConfig
 import com.payroll.mobile.network.generated.LoginReq
 import com.payroll.mobile.network.generated.Me
+import com.payroll.mobile.security.KeyValueStore
 
 class AuthRepository(
     private val apiClient: ApiClient,
     private val tokenStorage: TokenStorage,
+    private val baseUrlStore: KeyValueStore? = null,
 ) {
+    fun currentBaseUrl(): String = apiClient.currentBaseUrl()
+
+    fun normalizeBaseUrl(raw: String): String? = ApiBaseUrl.normalize(raw)
+
+    fun updateBaseUrl(raw: String): String? {
+        val normalized = ApiBaseUrl.normalize(raw) ?: return null
+        if (normalized != apiClient.currentBaseUrl()) {
+            tokenStorage.clearTokens()
+            apiClient.updateBaseUrl(normalized)
+        }
+        baseUrlStore?.putString(KEY_BASE_URL, normalized)
+        return normalized
+    }
+
     suspend fun appConfig(): AppConfig {
         return apiClient.execute { getAppConfig() }
     }
@@ -71,5 +88,9 @@ class AuthRepository(
         } finally {
             tokenStorage.clearTokens()
         }
+    }
+
+    companion object {
+        const val KEY_BASE_URL = "api_base_url"
     }
 }

@@ -40,6 +40,7 @@ import com.payroll.mobile.feature.setup.SetupAccess
 import com.payroll.mobile.feature.settings.NetworkSettingsRemote
 import com.payroll.mobile.feature.settings.SettingsRepository
 import com.payroll.mobile.feature.setup.SetupRepository
+import com.payroll.mobile.network.ApiBaseUrl
 import com.payroll.mobile.network.ApiClientFactory
 import com.payroll.mobile.network.TokenStorage
 import com.payroll.mobile.security.AndroidTokenStore
@@ -56,16 +57,22 @@ class PayrollApplication : Application(), AttendanceSyncHost {
         AndroidTokenStore.create(this)
     }
 
+    private val networkStore by lazy {
+        SharedPreferencesKeyValueStore(this, "payroll_network")
+    }
+
     private val apiClient by lazy {
+        val savedBaseUrl = networkStore.getString(AuthRepository.KEY_BASE_URL)
+            ?.let(ApiBaseUrl::normalize)
         ApiClientFactory.create(
-            baseUrl = BuildConfig.API_BASE_URL,
+            baseUrl = savedBaseUrl ?: BuildConfig.API_BASE_URL,
             tokenStorage = tokenStorage,
             onSignedOut = { sessionState.invalidate() },
         )
     }
 
     val authRepository: AuthRepository by lazy {
-        AuthRepository(apiClient, tokenStorage)
+        AuthRepository(apiClient, tokenStorage, networkStore)
     }
 
     val chatRepository: ChatRepository by lazy {

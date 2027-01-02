@@ -15,7 +15,7 @@ android {
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         val apiBaseUrl = providers.gradleProperty("API_BASE_URL")
-            .getOrElse("http://10.0.2.2:3000/api/mobile/v1/")
+            .getOrElse("http://10.0.2.2:3100/api/mobile/v1/")
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         fun firebaseField(name: String): String =
             providers.gradleProperty("FCM_$name").orElse("").get()

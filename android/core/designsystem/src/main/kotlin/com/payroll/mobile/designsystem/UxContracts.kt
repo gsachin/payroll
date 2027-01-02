@@ -20,6 +20,16 @@ private fun LocalizedText(en: String, hi: String, language: AppLanguage): String
     if (language == AppLanguage.HI) hi else en
 
 // Additional shared UX strings kept beside the main bundle so older call sites remain compatible.
+val PayrollStrings.serverUrlLabel: String
+    get() = LocalizedText("Server URL", "सर्वर URL", language)
+val PayrollStrings.serverUrlHelper: String
+    get() = LocalizedText(
+        "Environment to connect, for example http://10.0.2.2:3100/api/mobile/v1/",
+        "कनेक्ट करने का वातावरण, उदाहरण http://10.0.2.2:3100/api/mobile/v1/",
+        language,
+    )
+val PayrollStrings.saveServerUrl: String
+    get() = LocalizedText("Save server URL", "सर्वर URL सहेजें", language)
 val PayrollStrings.chatsTab: String
     get() = LocalizedText("Chats", "चैट", language)
 val PayrollStrings.activityTab: String
